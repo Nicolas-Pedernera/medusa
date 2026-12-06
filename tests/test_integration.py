@@ -58,8 +58,8 @@ def _wait_message(q: "queue.Queue[dict]", timeout: float = 10.0) -> dict:
     raise AssertionError("no llegó ningún mensaje por WebSocket")
 
 
-def test_vault_roundtrip(tmp: Path):
-    path = tmp / "v.vault.json"
+def test_vault_roundtrip(tmp_path: Path):
+    path = tmp_path / "v.vault.json"
     vault = Vault.create(path, "contraseña-segura", {"hola": "mundo"})
     assert vault.data == {"hola": "mundo"}
     assert path.read_text().find("mundo") == -1  # no está en claro
@@ -78,10 +78,10 @@ def test_vault_roundtrip(tmp: Path):
         raise AssertionError("se abrió la bóveda con contraseña incorrecta")
 
 
-def test_end_to_end(tmp: Path):
+def test_end_to_end(tmp_path: Path):
     port = _free_port()
     base = f"http://127.0.0.1:{port}"
-    db = tmp / "server.db"
+    db = tmp_path / "server.db"
     env = os.environ.copy()
     env["SECUREMSG_DB"] = str(db)
     env["SECUREMSG_PORT"] = str(port)
@@ -97,8 +97,8 @@ def test_end_to_end(tmp: Path):
     try:
         _wait_server(base)
 
-        alice = register_account(base, "alicia", "clave-alicia-123", tmp / "alice.vault.json")
-        bob = register_account(base, "bruno", "clave-bruno-123", tmp / "bob.vault.json")
+        alice = register_account(base, "alicia", "clave-alicia-123", tmp_path / "alice.vault.json")
+        bob = register_account(base, "bruno", "clave-bruno-123", tmp_path / "bob.vault.json")
         assert alice.self_fingerprint() != bob.self_fingerprint()
 
         # Alicia envía mientras Bruno está offline: queda en cola.

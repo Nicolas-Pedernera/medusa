@@ -50,11 +50,11 @@ def _pump(app: QApplication, predicate, timeout: float = 12.0) -> None:
     raise AssertionError("se agotó el tiempo esperando la condición")
 
 
-def test_gui_smoke(tmp: Path) -> None:
+def test_gui_smoke(tmp_path: Path) -> None:
     port = _free_port()
     base = f"http://127.0.0.1:{port}"
     env = os.environ.copy()
-    env["SECUREMSG_DB"] = str(tmp / "server.db")
+    env["SECUREMSG_DB"] = str(tmp_path / "server.db")
     env["SECUREMSG_PORT"] = str(port)
     proc = subprocess.Popen(
         [sys.executable, "run_server.py"],
@@ -69,8 +69,8 @@ def test_gui_smoke(tmp: Path) -> None:
     window = None
     try:
         _wait_server(base)
-        alice = register_account(base, "alicia", "clave-alicia-123", tmp / "a.vault.json")
-        bob = register_account(base, "bruno", "clave-bruno-123", tmp / "b.vault.json")
+        alice = register_account(base, "alicia", "clave-alicia-123", tmp_path / "a.vault.json")
+        bob = register_account(base, "bruno", "clave-bruno-123", tmp_path / "b.vault.json")
 
         window = MainWindow(alice)
         window.show()
