@@ -1,0 +1,5 @@
+# Reemplazá {$DOMAIN} con la variable de entorno DOMAIN.
+{$DOMAIN} {
+    encode zstd gzip
+    reverse_proxy server:8000
+}

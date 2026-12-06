@@ -1,0 +1,33 @@
+[Unit]
+Description=SecureMsg relay (E2EE)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=securemsg
+Group=securemsg
+WorkingDirectory=/opt/securemsg
+Environment=SECUREMSG_HOST=127.0.0.1
+Environment=SECUREMSG_PORT=8000
+Environment=SECUREMSG_DB=/var/lib/securemsg/server.db
+Environment=SECUREMSG_ACCESS_LOG=0
+ExecStart=/opt/securemsg/.venv/bin/securemsg-server
+Restart=always
+RestartSec=3
+
+# Endurecimiento básico
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/securemsg
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+
+[Install]
+WantedBy=multi-user.target

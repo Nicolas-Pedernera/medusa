@@ -1,0 +1,36 @@
+services:
+  server:
+    build: .
+    container_name: securemsg-server
+    restart: unless-stopped
+    environment:
+      SECUREMSG_HOST: 0.0.0.0
+      SECUREMSG_PORT: "8000"
+      SECUREMSG_DB: /data/server.db
+    volumes:
+      - securemsg-data:/data
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  caddy:
+    image: caddy:2
+    container_name: securemsg-caddy
+    restart: unless-stopped
+    profiles: ["tls"]
+    depends_on:
+      - server
+    environment:
+      DOMAIN: ${DOMAIN:?Definí DOMAIN, por ejemplo chat.tudominio.com}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+
+volumes:
+  securemsg-data:
+  caddy-data:
+  caddy-config:
