@@ -1,10 +1,12 @@
 # 🔒 SecureMsg
 
-Mensajería de escritorio con **cifrado extremo a extremo (E2EE)** real, pensada como
-producto de privacidad. El servidor **solo reenvía texto cifrado**: no puede leer
-mensajes, no guarda claves privadas y no tiene forma de descifrar el historial.
+Mensajería de escritorio **privada** con **cifrado extremo a extremo (E2EE)** real,
+pensada como producto de privacidad. Se entra con **ID + contraseña**, sin exponer
+ningún dato del servidor en la interfaz.
 
-Implementa el mismo esquema base que Signal: **X3DH + Double Ratchet**.
+El servidor **solo reenvía texto cifrado**: no puede leer mensajes, no guarda claves
+privadas y no tiene forma de descifrar el historial. Implementa el mismo esquema base
+que Signal: **X3DH + Double Ratchet**.
 
 > Proyecto privado en desarrollo. Uso legítimo: privacidad y comunicación segura.
 
@@ -12,13 +14,19 @@ Implementa el mismo esquema base que Signal: **X3DH + Double Ratchet**.
 
 ## Características
 
+- 🆔 **Acceso con ID numérico**: cada cuenta recibe un ID de 9 dígitos que se comparte solo con contactos.
+- 🙈 **Sin directorio de usuarios**: no hay listado global; los contactos se agregan a mano por ID.
+- 🖥️ **Plataforma privada**: la dirección del servidor no aparece en la UI (se configura por entorno).
 - 🔐 **E2EE real**: X3DH para el acuerdo de claves y Double Ratchet por mensaje.
-- 🧂 **Forward secrecy**: cada mensaje usa una clave nueva; comprometer una no expone los anteriores.
+- 🧂 **Forward secrecy**: cada mensaje usa una clave nueva.
 - 📨 **Mensajes fuera de orden**: el Double Ratchet guarda claves saltadas.
-- 🖥️ **Cliente de escritorio** en Python + PySide6 (tema oscuro).
 - ⚡ **Tiempo real** por WebSocket, con **cola offline** en el servidor.
 - 🗝️ **Bóveda local cifrada**: claves privadas, sesiones e historial protegidos con la contraseña (scrypt + AES-256-GCM).
 - 👤 **TOFU + huellas**: detecta cambios de identidad (posible MITM) y muestra huellas verificables.
+- 🔥 **Autodestrucción**: temporizador configurable (5 segundos a 7 días) por mensaje nuevo.
+- 🏷️ **Apodos cifrados**: cambiá cómo te ven tus contactos sin cambiar tu ID.
+- 🎨 **Apariencia**: temas Oscuro / Claro / Clásico y fondo de chat con una imagen tuya.
+- ⚙️ **Ajustes integrados**: perfil, chats y apariencia en una sola pantalla.
 - 🧪 **Tests**: cripto, integración real cliente↔servidor y smoke test de GUI.
 
 ---
@@ -51,10 +59,18 @@ Al crear una cuenta el cliente genera:
 | Preclave firmada (SPK) | X25519 + firma | Punto de entrada del ratchet |
 | Preclaves de un solo uso (OTPK) | X25519 | Handshake X3DH (se consumen) |
 
-El cliente sube **solo las partes públicas** al servidor y guarda las privadas en una
-bóveda local cifrada.
+El servidor asigna un **ID numérico único** y guarda **solo claves públicas**.
+Las privadas quedan en la bóveda local cifrada del dispositivo.
 
-### 2. Primer mensaje: X3DH
+### 2. Contactos por ID
+
+No existe un directorio de usuarios. Para hablar con alguien:
+
+1. La otra persona comparte su **ID de 9 dígitos**.
+2. Lo agregás desde **+ → Agregar contacto por ID**.
+3. Recién ahí se puede iniciar el chat.
+
+### 3. Primer mensaje: X3DH
 
 El iniciador descarga el bundle del destinatario y deriva un secreto compartido:
 
@@ -66,10 +82,9 @@ DH4 = DH(EK_A, OTPK_B)      # si queda alguna preclave de un solo uso
 SK  = HKDF-SHA256(0xFF*32 || DH1 || DH2 || DH3 || DH4)
 ```
 
-El primer sobre incluye las claves públicas necesarias para que el receptor repita el
-cálculo. La firma Ed25519 de la SPK autentica el bundle.
+La firma Ed25519 de la SPK autentica el bundle.
 
-### 3. Mensajes siguientes: Double Ratchet
+### 4. Mensajes siguientes: Double Ratchet
 
 - Ratchet DH (X25519) → nuevos secretos raíz al recibir respuesta.
 - Ratchet simétrico (HMAC-SHA256) → una clave distinta por mensaje.
@@ -77,7 +92,7 @@ cálculo. La firma Ed25519 de la SPK autentica el bundle.
 
 Si el servidor altera un solo byte, el descifrado falla.
 
-### 4. El servidor
+### 5. El servidor
 
 - Reparte bundles públicos y consume OTPKs de forma atómica.
 - Enruta sobres cifrados y guarda cola para usuarios desconectados.
@@ -97,7 +112,7 @@ Si el servidor altera un solo byte, el descifrado falla.
 ## Instalación
 
 ```bash
-git clone git@github.com:Nicolas-Pedernera/securemsg.git
+# Cloná el repositorio privado y entrá a la carpeta del proyecto
 cd securemsg
 python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
@@ -116,9 +131,7 @@ securemsg-server
 
 Por defecto escucha en `http://127.0.0.1:8000`.
 
-**2) Clientes**
-
-En otra terminal (o en otra máquina, apuntando al mismo servidor):
+**2) Cliente**
 
 ```bash
 python3 run_client.py
@@ -126,34 +139,75 @@ python3 run_client.py
 securemsg-client
 ```
 
-- En la primera ventana: **Crear cuenta en este dispositivo**.
-- Abrí una segunda instancia, apuntá al mismo servidor y creá otro usuario.
-- Seleccioná el contacto y chateá. El primer mensaje muestra la transición `prekey → normal`.
+**3) Crear cuenta**
 
-> Cada usuario debe **registrarse desde el dispositivo donde va a usar la cuenta**:
-> las claves privadas no se sincronizan entre equipos.
+- Elegí una contraseña (mínimo 8 caracteres) y tocá **Crear cuenta nueva**.
+- La app te muestra tu **ID de 9 dígitos** y lo copia al portapapeles. Guardalo.
+- Pasalo a tus contactos para que te agreguen.
 
-### Cuentas demo (si usás el servidor de desarrollo)
+**4) Agregar un contacto**
 
-| Usuario | Contraseña |
-|---|---|
-| `alicia` | `clave-alicia-123` |
-| `bruno` | `clave-bruno-123` |
+- Tocá **+** en el panel de contactos.
+- Ingresá el ID que te compartieron.
+- Seleccioná el contacto y chateá.
+
+**5) Personalizar**
+
+- Tocá el engranaje **⚙** para abrir **Ajustes**.
+- **Perfil**: cambiá tu apodo (viaja cifrado; tu ID no cambia) y copiá tu número.
+- **Chats**: activá la autodestrucción y elegí el tiempo (5 s a 7 días).
+- **Apariencia**: tema Oscuro / Claro / Clásico y fondo de chat con una imagen tuya.
+- Clic derecho sobre un contacto: cambiar apodo local, copiar ID o eliminar.
+
+> La cuenta queda atada a este dispositivo: el ID y la contraseña no alcanzan para
+> abrirla en otro equipo, porque las claves privadas viven en la bóveda local.
 
 ---
 
 ## Configuración
 
-Variables de entorno:
+### Cliente
+
+La dirección del servidor **no se muestra** en la interfaz. Se define así:
+
+```bash
+export SECUREMSG_SERVER="https://chat.tudominio.com"
+```
+
+o en `~/.securemsg/config.json`:
+
+```json
+{ "server_url": "https://chat.tudominio.com" }
+```
+
+Para una app instalable, el instalador puede incluir
+`securemsg/client/default_server.txt` con la URL; el usuario final nunca ve ni
+elige servidor.
+
+| Variable | Default | Descripción |
+|---|---|---|
+| `SECUREMSG_SERVER` | `http://127.0.0.1:8000` | URL del servidor (solo operador) |
+| `SECUREMSG_HOME` | `~/.securemsg` | Carpeta de bóvedas, temas y configuración local |
+
+### Servidor
 
 | Variable | Default | Descripción |
 |---|---|---|
 | `SECUREMSG_HOST` | `127.0.0.1` | Interfaz donde escucha el servidor |
 | `SECUREMSG_PORT` | `8000` | Puerto del servidor |
 | `SECUREMSG_DB` | `server.db` | Ruta de la base SQLite del servidor |
-| `SECUREMSG_HOME` | `~/.securemsg` | Carpeta de bóvedas locales del cliente |
+| `SECUREMSG_DOCS` | `0` | `1` habilita `/docs` (apagado por privacidad) |
+| `SECUREMSG_ACCESS_LOG` | `0` | `1` guarda logs de acceso con IPs |
 
-Las bóvedas quedan en `~/.securemsg/vaults/<usuario>.vault.json` con permisos `0600`.
+### Despliegue gratuito 24/7
+
+Ver **[deploy/README.md](deploy/README.md)** para Oracle Cloud Always Free,
+Docker + Caddy con TLS automático y la alternativa con Cloudflare Tunnel.
+
+### Publicación y precio
+
+Ver **[docs/PRODUCTO.md](docs/PRODUCTO.md)** para el análisis de Google Play,
+precio único y el camino al cliente Android.
 
 ---
 
@@ -168,7 +222,7 @@ pytest
 |---|---|
 | `tests/test_crypto.py` | X3DH, ida/vuelta, fuera de orden, ciphertext y firma manipulados, serialización |
 | `tests/test_integration.py` | Servidor real + dos clientes + WebSocket + cola offline + que el servidor no guarde texto plano |
-| `tests/test_gui_smoke.py` | Ventana principal: contactos, recepción y envío (offscreen) |
+| `tests/test_gui_smoke.py` | Ventana principal: contactos por ID, recepción y envío (offscreen) |
 
 ---
 
@@ -177,7 +231,7 @@ pytest
 ```
 securemsg/
 ├── crypto/          # X3DH, Double Ratchet, identidades, sobres
-├── client/          # API, bóveda local, gestor de sesiones, UI PySide6
+├── client/          # API, bóveda local, IDs, gestor de sesiones, UI PySide6
 └── server/          # FastAPI, WebSocket, SQLite
 tests/               # cripto, integración y GUI
 run_server.py        # arranque del servidor
@@ -195,29 +249,34 @@ run_client.py        # arranque del cliente
 - Recuperación de mensajes pasados si se compromete una clave de sesión (forward secrecy).
 - Suplantación de bundles sin la clave de firma (Ed25519).
 - Cambios silenciosos de identidad (TOFU + huella visible).
+- Enumeración de usuarios desde la app (no hay directorio público).
 
 **No cubre (todavía)**
 
 - **Dispositivo comprometido**: si alguien controla tu equipo y tu contraseña, puede abrir la bóveda.
 - **Múltiples dispositivos**: una cuenta = un dispositivo (no hay sincronización).
-- **Metadatos**: el servidor ve quién habla con quién y cuándo (aunque no el contenido).
-- **TLS**: para producción hay que publicar el servidor detrás de HTTPS/WSS (por ejemplo, Caddy o Nginx).
+- **Metadatos**: el servidor ve qué IDs hablan y cuándo (aunque no el contenido).
+- **TLS**: para producción hay que publicar el servidor detrás de HTTPS/WSS (Caddy, Nginx, etc.).
 - **Rate limiting / abuso**: pendiente para despliegue público.
-- **Rotación de SPK y recuperación de cuenta**: pendiente.
+- **Recuperación de cuenta**: si se pierde la bóveda o la contraseña, no hay recuperación.
+- **Rotación de SPK**: pendiente.
+- **Autodestrucción**: borra la copia local de ambos lados, pero no puede impedir capturas de pantalla ni que el otro dispositivo esté modificado.
 
 ---
 
 ## Roadmap
 
-- [ ] TLS/WSS y despliegue con Docker.
+- [x] TLS/WSS y despliegue con Docker (ver `deploy/`).
+- [x] Autodestrucción, apodos cifrados, temas y fondos personalizados.
+- [ ] Cliente **Android** para Google Play (ver `docs/PRODUCTO.md`).
+- [ ] Códigos de invitación / registro cerrado.
 - [ ] Rotación automática de preclaves firmadas.
 - [ ] Verificación de huellas con QR / código de seguridad.
 - [ ] Adjuntos cifrados (imágenes, archivos).
 - [ ] Grupos con sender keys.
 - [ ] Multi-dispositivo.
-- [ ] Notificaciones y bandeja del sistema.
 - [ ] Empaquetado de instaladores (Windows/macOS/Linux).
-- [ ] Planes/licencias para distribución comercial.
+- [ ] Publicación paga con pago único.
 
 ---
 
@@ -226,4 +285,4 @@ run_client.py        # arranque del cliente
 SecureMsg es una herramienta de privacidad para comunicación legítima. No está diseñada
 ni debe usarse para evadir la ley, cometer delitos o dañar a terceros.
 
-© 2026 Nicolás Pedernera. Todos los derechos reservados.
+© 2026 SecureMsg. Todos los derechos reservados.

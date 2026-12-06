@@ -59,25 +59,31 @@ class ApiClient:
 
     # --- API ---------------------------------------------------------------
 
-    def register(self, username: str, password: str, bundle: dict[str, Any]) -> dict[str, Any]:
+    def register(self, password: str, bundle: dict[str, Any]) -> dict[str, Any]:
         return self._request(
             "POST",
             "/api/register",
-            json_body={"username": username, "password": password, "bundle": bundle},
+            json_body={"password": password, "bundle": bundle},
         )
 
-    def login(self, username: str, password: str) -> dict[str, Any]:
+    def login(self, user_id: str, password: str) -> dict[str, Any]:
         return self._request(
             "POST",
             "/api/login",
-            json_body={"username": username, "password": password},
+            json_body={"user_id": user_id, "password": password},
         )
 
-    def list_users(self, token: str) -> list[dict[str, Any]]:
-        return self._request("GET", "/api/users", token)["users"]
+    def user_exists(self, token: str, user_id: str) -> bool:
+        try:
+            self._request("GET", f"/api/users/{quote(user_id)}", token)
+        except ApiError as exc:
+            if exc.status == 404:
+                return False
+            raise
+        return True
 
-    def fetch_bundle(self, token: str, username: str) -> dict[str, Any]:
-        return self._request("GET", f"/api/bundle/{quote(username)}", token)
+    def fetch_bundle(self, token: str, user_id: str) -> dict[str, Any]:
+        return self._request("GET", f"/api/bundle/{quote(user_id)}", token)
 
     def upload_prekeys(self, token: str, otpks: list[dict[str, Any]]) -> int:
         return self._request(

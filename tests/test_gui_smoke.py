@@ -19,7 +19,7 @@ import httpx  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from securemsg.client.manager import register_account  # noqa: E402
-from securemsg.client.ui import MainWindow, STYLE  # noqa: E402
+from securemsg.client.ui import MainWindow, STYLE, build_style  # noqa: E402
 
 
 def _free_port() -> int:
@@ -64,31 +64,35 @@ def test_gui_smoke(tmp_path: Path) -> None:
         stderr=subprocess.DEVNULL,
     )
     alice = bob = None
+    previous_home = os.environ.get("SECUREMSG_HOME")
+    os.environ["SECUREMSG_HOME"] = str(tmp_path / "home")
     app = QApplication.instance() or QApplication([])
     app.setStyleSheet(STYLE)
     window = None
     try:
         _wait_server(base)
-        alice = register_account(base, "alicia", "clave-alicia-123", tmp_path / "a.vault.json")
-        bob = register_account(base, "bruno", "clave-bruno-123", tmp_path / "b.vault.json")
+        alice = register_account(base, "clave-alicia-123", tmp_path / "a.vault.json")
+        bob = register_account(base, "clave-bruno-123", tmp_path / "b.vault.json")
+        alice.add_contact(bob.user_id)
+        bob.add_contact(alice.user_id)
 
         window = MainWindow(alice)
         window.show()
         app.processEvents()
 
         assert window.contact_list.count() == 1
-        window._select_peer("bruno")
+        window._select_peer(bob.user_id)
         app.processEvents()
-        assert window.current_peer == "bruno"
+        assert window.current_peer == bob.user_id
         assert window.stack.currentIndex() == 1
 
         # Bruno envía; la ventana de Alicia lo recibe y descifra.
-        bob.send_message("alicia", "hola alicia, soy bruno")
+        bob.send_message(alice.user_id, "hola alicia, soy bruno")
         _pump(
             app,
             lambda: any(
                 m["text"] == "hola alicia, soy bruno" and not m["mine"]
-                for m in alice.messages("bruno")
+                for m in alice.messages(bob.user_id)
             ),
         )
         assert window.chat_layout.count() >= 2  # burbuja + stretch
@@ -100,11 +104,21 @@ def test_gui_smoke(tmp_path: Path) -> None:
             app,
             lambda: any(
                 m["text"] == "hola bruno, te leo fuerte y claro" and m["mine"]
-                for m in alice.messages("bruno")
+                for m in alice.messages(bob.user_id)
             ),
         )
         _pump(app, lambda: window.chat_layout.count() >= 3)
-        print("GUI OK: contactos, recepción y envío funcionando")
+
+        # Perfil, apariencia y autodestrucción.
+        alice.set_nickname("Alicia")
+        window._refresh_identity_label()
+        assert "Alicia" in window.id_label.text()
+        alice.set_auto_destruct(True, 30)
+        window._update_destruct_label()
+        assert "30" in window.destruct_label.text()
+        assert "#f8fafc" in build_style("light").lower()
+        assert "#f2ede3" in build_style("classic").lower()
+        print("GUI OK: contactos por ID, recepción, envío y ajustes funcionando")
     finally:
         if window is not None:
             window.close()
@@ -116,6 +130,10 @@ def test_gui_smoke(tmp_path: Path) -> None:
             proc.wait(timeout=10)
         except subprocess.TimeoutExpired:
             proc.kill()
+        if previous_home is None:
+            os.environ.pop("SECUREMSG_HOME", None)
+        else:
+            os.environ["SECUREMSG_HOME"] = previous_home
 
 
 if __name__ == "__main__":

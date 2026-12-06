@@ -3,18 +3,20 @@
 Un sobre contiene únicamente material cifrado y metadatos mínimos:
 
     {
-      "v": 1,
+      "v": 2,
       "type": "prekey" | "normal",
-      "sender": "alice",
-      "recipient": "bob",
+      "sender": "123456789",
+      "recipient": "987654321",
       "header": {"dh": <b64>, "pn": int, "n": int},
       "x3dh": {...} | null,          # solo en el primer mensaje
+      "ttl": int | null,             # segundos de autodestrucción
       "nonce": <b64>,
       "ciphertext": <b64>
     }
 
-Los datos asociados (AD) de AES-GCM autentican remitente, destinatario, header y
-el bloque X3DH, de modo que el servidor no puede alterarlos sin romper el descifrado.
+Los datos asociados (AD) de AES-GCM autentican remitente, destinatario, header,
+bloque X3DH y TTL, de modo que el servidor no puede alterarlos sin romper el
+descifrado.
 """
 from __future__ import annotations
 
@@ -30,7 +32,7 @@ from .ratchet import DoubleRatchet
 from .utils import b64d, b64e
 from .x3dh import initiate, respond
 
-ENVELOPE_VERSION = 1
+ENVELOPE_VERSION = 2
 
 
 class SessionError(Exception):
@@ -41,22 +43,29 @@ class IdentityChangedError(SessionError):
     """La clave de identidad del contacto cambió (posible MITM)."""
 
 
-def _ad_bytes(sender: str, recipient: str, header: dict, x3dh: dict | None) -> bytes:
+def _ad_bytes(
+    sender: str,
+    recipient: str,
+    header: dict,
+    x3dh: dict | None,
+    ttl: int | None,
+) -> bytes:
     payload = {
         "v": ENVELOPE_VERSION,
         "sender": sender,
         "recipient": recipient,
         "header": header,
         "x3dh": x3dh,
+        "ttl": ttl,
     }
     return json.dumps(
         payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
     ).encode("utf-8")
 
 
-def _ad_builder(sender: str, recipient: str, x3dh: dict | None):
+def _ad_builder(sender: str, recipient: str, x3dh: dict | None, ttl: int | None):
     def build(header: dict) -> bytes:
-        return _ad_bytes(sender, recipient, header, x3dh)
+        return _ad_bytes(sender, recipient, header, x3dh, ttl)
 
     return build
 
@@ -73,6 +82,7 @@ def _make_envelope(
     x3dh: dict | None,
     nonce: bytes,
     ciphertext: bytes,
+    ttl: int | None,
 ) -> dict:
     return {
         "v": ENVELOPE_VERSION,
@@ -81,6 +91,7 @@ def _make_envelope(
         "recipient": recipient,
         "header": header,
         "x3dh": x3dh,
+        "ttl": ttl,
         "nonce": b64e(nonce),
         "ciphertext": b64e(ciphertext),
     }
@@ -92,9 +103,10 @@ def encrypt_first(
     identity: IdentityKeys,
     bundle: PreKeyBundle,
     plaintext: str | bytes,
+    ttl: int | None = None,
 ) -> tuple[dict, DoubleRatchet]:
     """Crea una sesión nueva con X3DH y cifra el primer mensaje."""
-    if bundle.username != recipient:
+    if bundle.user_id != recipient:
         raise SessionError("el bundle no corresponde al destinatario")
 
     shared, _ek_priv, ek_pub = initiate(identity, bundle)
@@ -108,10 +120,10 @@ def encrypt_first(
         "opk_id": bundle.otpk_id,
     }
     header, nonce, ciphertext = ratchet.encrypt(
-        _encode_text(plaintext), _ad_builder(sender, recipient, x3dh_info)
+        _encode_text(plaintext), _ad_builder(sender, recipient, x3dh_info, ttl)
     )
     envelope = _make_envelope(
-        "prekey", sender, recipient, header, x3dh_info, nonce, ciphertext
+        "prekey", sender, recipient, header, x3dh_info, nonce, ciphertext, ttl
     )
     return envelope, ratchet
 
@@ -121,12 +133,15 @@ def encrypt_next(
     recipient: str,
     ratchet: DoubleRatchet,
     plaintext: str | bytes,
+    ttl: int | None = None,
 ) -> dict:
     """Cifra un mensaje dentro de una sesión ya establecida."""
     header, nonce, ciphertext = ratchet.encrypt(
-        _encode_text(plaintext), _ad_builder(sender, recipient, None)
+        _encode_text(plaintext), _ad_builder(sender, recipient, None, ttl)
     )
-    return _make_envelope("normal", sender, recipient, header, None, nonce, ciphertext)
+    return _make_envelope(
+        "normal", sender, recipient, header, None, nonce, ciphertext, ttl
+    )
 
 
 def decrypt_first(
@@ -166,7 +181,11 @@ def decrypt_first(
 def decrypt_existing(envelope: dict, ratchet: DoubleRatchet) -> str:
     """Descifra un mensaje usando la sesión existente (muta el ratchet)."""
     ad = _ad_bytes(
-        envelope["sender"], envelope["recipient"], envelope["header"], envelope.get("x3dh")
+        envelope["sender"],
+        envelope["recipient"],
+        envelope["header"],
+        envelope.get("x3dh"),
+        envelope.get("ttl"),
     )
     raw = ratchet.decrypt(
         envelope["header"], b64d(envelope["nonce"]), b64d(envelope["ciphertext"]), ad
@@ -185,3 +204,8 @@ def validate_envelope(envelope: dict) -> None:
         raise SessionError("versión de sobre no soportada")
     if envelope["type"] == "prekey" and not envelope.get("x3dh"):
         raise SessionError("mensaje prekey sin bloque X3DH")
+    ttl = envelope.get("ttl")
+    if ttl is not None and (
+        not isinstance(ttl, int) or isinstance(ttl, bool) or ttl <= 0
+    ):
+        raise SessionError("TTL de autodestrucción inválido")

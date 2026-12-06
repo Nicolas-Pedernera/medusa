@@ -28,9 +28,9 @@ class VaultError(Exception):
     pass
 
 
-def default_vault_path(username: str) -> Path:
+def default_vault_path(user_id: str) -> Path:
     base = Path(os.environ.get("SECUREMSG_HOME", Path.home() / ".securemsg"))
-    return base / "vaults" / f"{username}.vault.json"
+    return base / "vaults" / f"{user_id}.vault.json"
 
 
 def _derive_key(password: str, salt: bytes, n: int = KDF_N, r: int = KDF_R, p: int = KDF_P) -> bytes:

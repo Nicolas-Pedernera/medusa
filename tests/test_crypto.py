@@ -18,9 +18,9 @@ from securemsg.crypto.ratchet import DoubleRatchet
 from securemsg.crypto.utils import fingerprint
 
 
-def _bundle(username: str, identity: IdentityKeys, spk: SignedPreKey, otpk=None) -> PreKeyBundle:
+def _bundle(user_id: str, identity: IdentityKeys, spk: SignedPreKey, otpk=None) -> PreKeyBundle:
     return PreKeyBundle(
-        username=username,
+        user_id=user_id,
         identity_dh_pub=identity.dh_pub,
         identity_sign_pub=identity.sign_pub,
         spk_id=spk.id,
@@ -34,7 +34,7 @@ def _bundle(username: str, identity: IdentityKeys, spk: SignedPreKey, otpk=None)
 def _setup():
     alice = IdentityKeys.generate()
     bob = IdentityKeys.generate()
-    bob_spk = SignedPreKey.generate(bob, "bob", 1)
+    bob_spk = SignedPreKey.generate(bob, 1)
     bob_otpk = OneTimePreKey.generate(1)
     bundle = _bundle("bob", bob, bob_spk, bob_otpk)
     return alice, bob, bob_spk, bob_otpk, bundle
@@ -88,6 +88,24 @@ def test_tampered_ciphertext_is_rejected():
     except Exception:
         return
     raise AssertionError("se aceptó un ciphertext manipulado")
+
+
+def test_tampered_ttl_is_rejected():
+    alice, bob, bob_spk, bob_otpk, bundle = _setup()
+    first, alice_ratchet = encrypt_first(
+        "alice", "bob", alice, bundle, "inicio", ttl=30
+    )
+    _, bob_ratchet, _ = decrypt_first(first, bob, bob_spk, bob_otpk)
+
+    envelope = encrypt_next("alice", "bob", alice_ratchet, "efímero", ttl=30)
+    tampered = copy.deepcopy(envelope)
+    tampered["ttl"] = 3600
+
+    try:
+        decrypt_existing(tampered, bob_ratchet)
+    except Exception:
+        return
+    raise AssertionError("se aceptó un TTL manipulado")
 
 
 def test_tampered_signed_prekey_is_rejected():

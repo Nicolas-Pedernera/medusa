@@ -1,6 +1,7 @@
 """Gestión de cuentas, sesiones e historial en el cliente."""
 from __future__ import annotations
 
+import json
 import threading
 import time
 from pathlib import Path
@@ -50,8 +51,17 @@ class SessionManager:
         data.setdefault("seen_ids", [])
         data.setdefault("otpks", [])
         data.setdefault("next_otpk_id", 1)
+        data.setdefault("contacts", [])
+        data.setdefault("nickname", "")
+        data.setdefault("aliases", {})
+        data.setdefault("peer_names", {})
+        data.setdefault(
+            "settings",
+            {"auto_destruct": False, "auto_destruct_seconds": 60},
+        )
 
-        self.username: str = data["username"]
+        self.user_id: str = data.get("user_id") or data["username"]
+        data["user_id"] = self.user_id
         self.identity = IdentityKeys.from_dict(data["identity"])
         self.signed_prekey = SignedPreKey.from_dict(data["signed_prekey"])
         self.otpks: dict[int, OneTimePreKey] = {
@@ -73,6 +83,73 @@ class SessionManager:
 
     def known_peers(self) -> list[str]:
         return sorted(self.data["peers"])
+
+    def contacts(self) -> list[str]:
+        return sorted(self.data["contacts"])
+
+    def add_contact(self, user_id: str) -> None:
+        with self._lock:
+            if user_id == self.user_id:
+                raise ManagerError("no podés agregarte a vos mismo")
+            if user_id in self.data["contacts"]:
+                return
+            if not self.api.user_exists(self.token, user_id):
+                raise ManagerError("ese ID no existe en la plataforma")
+            self.data["contacts"].append(user_id)
+            self._persist()
+
+    def remove_contact(self, user_id: str) -> None:
+        with self._lock:
+            if user_id in self.data["contacts"]:
+                self.data["contacts"].remove(user_id)
+                self._persist()
+
+    def _add_contact_local(self, user_id: str) -> None:
+        if user_id != self.user_id and user_id not in self.data["contacts"]:
+            self.data["contacts"].append(user_id)
+
+    # --- perfil y preferencias ---------------------------------------------
+
+    def nickname(self) -> str:
+        return str(self.data.get("nickname") or "")
+
+    def set_nickname(self, nickname: str) -> None:
+        clean = " ".join(nickname.split())[:32]
+        with self._lock:
+            self.data["nickname"] = clean
+            self._persist()
+
+    def alias(self, peer: str) -> str:
+        return str(self.data["aliases"].get(peer) or "")
+
+    def peer_nickname(self, peer: str) -> str:
+        return str(self.data["peer_names"].get(peer) or "")
+
+    def display_name(self, peer: str) -> str:
+        return self.alias(peer) or self.peer_nickname(peer)
+
+    def set_alias(self, peer: str, alias: str) -> None:
+        with self._lock:
+            alias = alias.strip()[:32]
+            if alias:
+                self.data["aliases"][peer] = alias
+            else:
+                self.data["aliases"].pop(peer, None)
+            self._persist()
+
+    def auto_destruct(self) -> tuple[bool, int]:
+        settings = self.data["settings"]
+        return bool(settings.get("auto_destruct")), int(
+            settings.get("auto_destruct_seconds", 60)
+        )
+
+    def set_auto_destruct(self, enabled: bool, seconds: int) -> None:
+        if seconds <= 0:
+            raise ManagerError("el tiempo de autodestrucción debe ser positivo")
+        with self._lock:
+            self.data["settings"]["auto_destruct"] = bool(enabled)
+            self.data["settings"]["auto_destruct_seconds"] = int(seconds)
+            self._persist()
 
     # --- helpers internos ---------------------------------------------------
 
@@ -122,6 +199,7 @@ class SessionManager:
                 "fingerprint": fingerprint(identity_dh, identity_sign),
                 "first_seen": time.time(),
             }
+            self._add_contact_local(peer)
 
     def _append_message(self, peer: str, message: dict[str, Any]) -> None:
         log = self.data["messages"].setdefault(peer, [])
@@ -153,6 +231,11 @@ class SessionManager:
         if not text:
             raise ManagerError("el mensaje está vacío")
         with self._lock:
+            auto_destruct, destruct_seconds = self.auto_destruct()
+            ttl = destruct_seconds if auto_destruct else None
+            payload = json.dumps(
+                {"text": text, "nick": self.nickname()}, ensure_ascii=False
+            )
             remaining: int | None = None
             ratchet = self.sessions.get(peer)
             if ratchet is None:
@@ -162,12 +245,12 @@ class SessionManager:
                     peer, bundle.identity_dh_pub, bundle.identity_sign_pub
                 )
                 envelope, ratchet = encrypt_first(
-                    self.username, peer, self.identity, bundle, text
+                    self.user_id, peer, self.identity, bundle, payload, ttl
                 )
                 self.sessions[peer] = ratchet
                 remaining = int(bundle_json.get("otpk_remaining", 0))
             else:
-                envelope = encrypt_next(self.username, peer, ratchet, text)
+                envelope = encrypt_next(self.user_id, peer, ratchet, payload, ttl)
 
             try:
                 result = self.api.send(self.token, peer, envelope)
@@ -178,10 +261,11 @@ class SessionManager:
 
             message = {
                 "id": result["id"],
-                "from": self.username,
+                "from": self.user_id,
                 "text": text,
                 "ts": result["ts"],
                 "mine": True,
+                "expires_at": result["ts"] + ttl if ttl else None,
             }
             self._append_message(peer, message)
             self._persist()
@@ -205,7 +289,7 @@ class SessionManager:
             peer = envelope["sender"]
             if item.get("from") not in (None, peer):
                 raise SessionError("el remitente del sobre no coincide con el servidor")
-            if envelope["recipient"] != self.username:
+            if envelope["recipient"] != self.user_id:
                 raise SessionError("el sobre no está dirigido a este usuario")
 
             ratchet = self.sessions.get(peer)
@@ -244,18 +328,51 @@ class SessionManager:
                     )
                 plaintext = decrypt_existing(envelope, ratchet)
 
+            received_ts = item.get("ts", time.time())
+            ttl = envelope.get("ttl")
+            text = plaintext or ""
+            try:
+                parsed = json.loads(plaintext or "")
+            except (ValueError, TypeError):
+                parsed = None
+            if isinstance(parsed, dict) and isinstance(parsed.get("text"), str):
+                text = parsed["text"]
+                remote_nick = " ".join(
+                    str(parsed.get("nick") or "").split()
+                )[:32]
+                if remote_nick:
+                    self.data["peer_names"][peer] = remote_nick
             message = {
                 "id": msg_id if msg_id is not None else f"local-{time.time_ns()}",
                 "from": peer,
-                "text": plaintext,
-                "ts": item.get("ts", time.time()),
+                "text": text,
+                "ts": received_ts,
                 "mine": False,
+                "expires_at": received_ts + ttl if ttl else None,
             }
             if msg_id is not None:
                 self.data["seen_ids"].append(msg_id)
             self._append_message(peer, message)
             self._persist()
             return message
+
+    def purge_expired(self, now: float | None = None) -> set[str]:
+        """Borra localmente los mensajes cuya cuenta regresiva terminó."""
+        now = time.time() if now is None else now
+        changed: set[str] = set()
+        with self._lock:
+            for peer, log in self.data["messages"].items():
+                kept = [
+                    m
+                    for m in log
+                    if not m.get("expires_at") or m["expires_at"] > now
+                ]
+                if len(kept) != len(log):
+                    self.data["messages"][peer] = kept
+                    changed.add(peer)
+            if changed:
+                self._persist()
+        return changed
 
     def close(self) -> None:
         try:
@@ -268,29 +385,15 @@ class SessionManager:
 
 def register_account(
     server_url: str,
-    username: str,
     password: str,
     vault_path: Path | None = None,
 ) -> SessionManager:
+    """Crea una cuenta nueva. El servidor asigna un ID numérico único."""
     api = ApiClient(server_url)
     identity = IdentityKeys.generate()
-    spk = SignedPreKey.generate(identity, username, 1)
+    spk = SignedPreKey.generate(identity, 1)
     otpks = [OneTimePreKey.generate(i) for i in range(1, OTPK_BATCH + 1)]
 
-    data = {
-        "version": 1,
-        "username": username,
-        "server_url": api.base_url,
-        "identity": identity.to_dict(),
-        "signed_prekey": spk.to_dict(),
-        "otpks": [o.to_dict() for o in otpks],
-        "next_otpk_id": OTPK_BATCH + 1,
-        "peers": {},
-        "sessions": {},
-        "messages": {},
-        "seen_ids": [],
-        "created_at": time.time(),
-    }
     bundle = {
         "identity_dh": b64e(identity.dh_pub),
         "identity_sign": b64e(identity.sign_pub),
@@ -301,27 +404,44 @@ def register_account(
     }
 
     try:
-        response = api.register(username, password, bundle)
+        response = api.register(password, bundle)
     except Exception:
         api.close()
         raise
 
-    path = vault_path or default_vault_path(username)
+    user_id = response["user_id"]
+    data = {
+        "version": 1,
+        "user_id": user_id,
+        "server_url": api.base_url,
+        "identity": identity.to_dict(),
+        "signed_prekey": spk.to_dict(),
+        "otpks": [o.to_dict() for o in otpks],
+        "next_otpk_id": OTPK_BATCH + 1,
+        "peers": {},
+        "sessions": {},
+        "messages": {},
+        "contacts": [],
+        "seen_ids": [],
+        "created_at": time.time(),
+    }
+
+    path = vault_path or default_vault_path(user_id)
     vault = Vault.create(path, password, data)
     return SessionManager(vault, api, response["token"])
 
 
 def login_account(
     server_url: str,
-    username: str,
+    user_id: str,
     password: str,
     vault_path: Path | None = None,
 ) -> SessionManager:
-    path = vault_path or default_vault_path(username)
+    path = vault_path or default_vault_path(user_id)
     vault = Vault.load(path, password)
     api = ApiClient(server_url)
     try:
-        response = api.login(username, password)
+        response = api.login(user_id, password)
     except Exception:
         api.close()
         raise

@@ -1,6 +1,12 @@
-"""API del servidor SecureMsg (FastAPI + WebSocket)."""
+"""API del servidor SecureMsg (FastAPI + WebSocket).
+
+Plataforma privada: no hay directorio público de usuarios. Cada cuenta tiene un
+ID numérico que el usuario comparte manualmente con sus contactos.
+"""
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import os
 import re
@@ -18,18 +24,22 @@ from fastapi import (
 )
 from pydantic import BaseModel, Field
 
-from .store import Store, UserExists
+from .store import Store, StoreError
 
-USERNAME_RE = re.compile(r"^[a-zA-Z0-9_.-]{3,32}$")
+USER_ID_RE = re.compile(r"^\d{9}$")
 MAX_ENVELOPE_BYTES = 128 * 1024
 
 DB_PATH = Path(os.environ.get("SECUREMSG_DB", "server.db"))
 store = Store(DB_PATH)
 
+_docs_enabled = os.environ.get("SECUREMSG_DOCS") == "1"
 app = FastAPI(
-    title="SecureMsg Server",
-    version="0.1.0",
-    description="Relay de mensajes cifrados extremo a extremo. No ve texto plano.",
+    title="SecureMsg",
+    version="0.2.0",
+    description="Relay privado de mensajes cifrados extremo a extremo.",
+    docs_url="/docs" if _docs_enabled else None,
+    redoc_url=None,
+    openapi_url="/openapi.json" if _docs_enabled else None,
 )
 
 
@@ -50,13 +60,12 @@ class BundleIn(BaseModel):
 
 
 class RegisterRequest(BaseModel):
-    username: str
     password: str
     bundle: BundleIn
 
 
 class LoginRequest(BaseModel):
-    username: str
+    user_id: str
     password: str
 
 
@@ -71,10 +80,6 @@ class SendRequest(BaseModel):
 
 # --- utilidades ------------------------------------------------------------
 
-import base64
-import binascii
-
-
 def _b64(value: str, expected: int | None, field: str) -> bytes:
     try:
         raw = base64.b64decode(value.encode("ascii"), validate=True)
@@ -85,12 +90,9 @@ def _b64(value: str, expected: int | None, field: str) -> bytes:
     return raw
 
 
-def _validate_username(username: str) -> None:
-    if not USERNAME_RE.match(username):
-        raise HTTPException(
-            400,
-            "usuario inválido: 3-32 caracteres alfanuméricos, punto, guion o guion bajo",
-        )
+def _validate_user_id(user_id: str) -> None:
+    if not USER_ID_RE.match(user_id):
+        raise HTTPException(400, "ID inválido: debe tener 9 dígitos")
 
 
 def _decode_bundle(bundle: BundleIn) -> dict[str, Any]:
@@ -112,7 +114,7 @@ def _encode_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
         return base64.b64encode(value).decode("ascii")
 
     result: dict[str, Any] = {
-        "username": bundle["username"],
+        "user_id": bundle["user_id"],
         "identity_dh": enc(bundle["identity_dh"]),
         "identity_sign": enc(bundle["identity_sign"]),
         "spk_id": bundle["spk_id"],
@@ -132,10 +134,10 @@ def current_user(
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(401, "falta el token de autenticación")
     token = authorization.removeprefix("Bearer ").strip()
-    username = store.username_for_token(token)
-    if not username:
+    user_id = store.user_for_token(token)
+    if not user_id:
         raise HTTPException(401, "token inválido")
-    return username
+    return user_id
 
 
 # --- gestor de conexiones WebSocket ----------------------------------------
@@ -144,25 +146,22 @@ class ConnectionManager:
     def __init__(self) -> None:
         self._connections: dict[str, set[WebSocket]] = {}
 
-    async def connect(self, username: str, websocket: WebSocket) -> None:
+    async def connect(self, user_id: str, websocket: WebSocket) -> None:
         await websocket.accept()
-        self._connections.setdefault(username, set()).add(websocket)
+        self._connections.setdefault(user_id, set()).add(websocket)
 
-    def disconnect(self, username: str, websocket: WebSocket) -> None:
-        sockets = self._connections.get(username)
+    def disconnect(self, user_id: str, websocket: WebSocket) -> None:
+        sockets = self._connections.get(user_id)
         if sockets:
             sockets.discard(websocket)
             if not sockets:
-                self._connections.pop(username, None)
+                self._connections.pop(user_id, None)
 
-    def is_online(self, username: str) -> bool:
-        return bool(self._connections.get(username))
+    def is_online(self, user_id: str) -> bool:
+        return bool(self._connections.get(user_id))
 
-    def online_users(self) -> set[str]:
-        return set(self._connections)
-
-    async def send_to(self, username: str, message: dict[str, Any]) -> bool:
-        sockets = list(self._connections.get(username, ()))
+    async def send_to(self, user_id: str, message: dict[str, Any]) -> bool:
+        sockets = list(self._connections.get(user_id, ()))
         if not sockets:
             return False
         delivered = False
@@ -171,16 +170,19 @@ class ConnectionManager:
                 await ws.send_json(message)
                 delivered = True
             except Exception:
-                self.disconnect(username, ws)
+                self.disconnect(user_id, ws)
         return delivered
 
-    async def broadcast(self, message: dict[str, Any], exclude: str | None = None) -> None:
-        for username in list(self._connections):
-            if username != exclude:
-                await self.send_to(username, message)
-
-
 manager = ConnectionManager()
+
+
+async def _notify_presence(user_id: str, online: bool) -> None:
+    """Avisa solo a los pares que ya intercambiaron mensajes con este ID."""
+    for peer in store.peers_of(user_id):
+        if manager.is_online(peer):
+            await manager.send_to(
+                peer, {"type": "presence", "user": user_id, "online": online}
+            )
 
 
 # --- endpoints HTTP ---------------------------------------------------------
@@ -192,45 +194,45 @@ def health() -> dict[str, str]:
 
 @app.post("/api/register", status_code=201)
 def register(req: RegisterRequest) -> dict[str, str]:
-    _validate_username(req.username)
     if len(req.password) < 8:
         raise HTTPException(400, "la contraseña debe tener al menos 8 caracteres")
     bundle = _decode_bundle(req.bundle)
     try:
-        store.create_user(req.username, req.password, bundle)
-    except UserExists as exc:
-        raise HTTPException(409, "el usuario ya existe") from exc
-    token = store.create_token(req.username)
-    return {"username": req.username, "token": token}
+        user_id = store.create_user(req.password, bundle)
+    except StoreError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    token = store.create_token(user_id)
+    return {"user_id": user_id, "token": token}
 
 
 @app.post("/api/login")
 def login(req: LoginRequest) -> dict[str, str]:
-    if not store.verify_login(req.username, req.password):
-        raise HTTPException(401, "usuario o contraseña incorrectos")
-    token = store.create_token(req.username)
-    return {"username": req.username, "token": token}
+    _validate_user_id(req.user_id)
+    if not store.verify_login(req.user_id, req.password):
+        raise HTTPException(401, "ID o contraseña incorrectos")
+    token = store.create_token(req.user_id)
+    return {"user_id": req.user_id, "token": token}
 
 
-@app.get("/api/users")
-def list_users(user: Annotated[str, Depends(current_user)]) -> dict[str, Any]:
-    online = manager.online_users()
-    return {
-        "users": [
-            {"username": name, "online": name in online}
-            for name in store.list_users()
-            if name != user
-        ]
-    }
-
-
-@app.get("/api/bundle/{username}")
-def get_bundle(
-    username: str, user: Annotated[str, Depends(current_user)]
+@app.get("/api/users/{user_id}")
+def lookup_user(
+    user_id: str, user: Annotated[str, Depends(current_user)]
 ) -> dict[str, Any]:
-    if username == user:
+    """Permite verificar que un ID existe antes de agregarlo como contacto."""
+    _validate_user_id(user_id)
+    if not store.user_exists(user_id):
+        raise HTTPException(404, "ID inexistente")
+    return {"user_id": user_id, "exists": True}
+
+
+@app.get("/api/bundle/{user_id}")
+def get_bundle(
+    user_id: str, user: Annotated[str, Depends(current_user)]
+) -> dict[str, Any]:
+    _validate_user_id(user_id)
+    if user_id == user:
         raise HTTPException(400, "no podés pedir tu propio bundle")
-    bundle = store.take_bundle(username)
+    bundle = store.take_bundle(user_id)
     if not bundle:
         raise HTTPException(404, "usuario inexistente")
     return _encode_bundle(bundle)
@@ -256,6 +258,7 @@ def my_prekeys(user: Annotated[str, Depends(current_user)]) -> dict[str, int]:
 async def send(
     req: SendRequest, user: Annotated[str, Depends(current_user)]
 ) -> dict[str, Any]:
+    _validate_user_id(req.to)
     if req.to == user:
         raise HTTPException(400, "no podés enviarte mensajes a vos mismo")
     if not store.user_exists(req.to):
@@ -282,22 +285,22 @@ async def send(
 
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket, token: str = Query(default="")) -> None:
-    username = store.username_for_token(token)
-    if not username:
+    user_id = store.user_for_token(token)
+    if not user_id:
         await websocket.close(code=4401)
         return
 
-    await manager.connect(username, websocket)
+    await manager.connect(user_id, websocket)
     try:
         await websocket.send_json(
             {
                 "type": "welcome",
-                "username": username,
-                "otpk_count": store.count_otpks(username),
+                "user_id": user_id,
+                "otpk_count": store.count_otpks(user_id),
             }
         )
 
-        pending = store.pending_messages(username)
+        pending = store.pending_messages(user_id)
         if pending:
             for item in pending:
                 await websocket.send_json(
@@ -311,9 +314,13 @@ async def websocket_endpoint(websocket: WebSocket, token: str = Query(default=""
                 )
             store.mark_delivered([item["id"] for item in pending])
 
-        await manager.broadcast(
-            {"type": "presence", "user": username, "online": True}, exclude=username
-        )
+        # Snapshot de presencia, solo para pares conocidos.
+        for peer in store.peers_of(user_id):
+            if manager.is_online(peer):
+                await websocket.send_json(
+                    {"type": "presence", "user": peer, "online": True}
+                )
+        await _notify_presence(user_id, True)
 
         while True:
             raw = await websocket.receive_text()
@@ -324,8 +331,6 @@ async def websocket_endpoint(websocket: WebSocket, token: str = Query(default=""
     except WebSocketDisconnect:
         pass
     finally:
-        manager.disconnect(username, websocket)
-        if not manager.is_online(username):
-            await manager.broadcast(
-                {"type": "presence", "user": username, "online": False}
-            )
+        manager.disconnect(user_id, websocket)
+        if not manager.is_online(user_id):
+            await _notify_presence(user_id, False)

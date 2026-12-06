@@ -59,12 +59,10 @@ def ed25519_public(pub: bytes) -> Ed25519PublicKey:
     return Ed25519PublicKey.from_public_bytes(pub)
 
 
-def spk_signing_data(username: str, spk_id: int, spk_pub: bytes) -> bytes:
+def spk_signing_data(spk_id: int, spk_pub: bytes) -> bytes:
     """Datos que se firman para autenticar una preclave firmada."""
     return (
-        b"SecureMsg-SPK-v1|"
-        + username.encode("utf-8")
-        + b"|"
+        b"SecureMsg-SPK-v2|"
         + str(spk_id).encode("ascii")
         + b"|"
         + spk_pub
@@ -115,19 +113,19 @@ class SignedPreKey:
     sig: bytes
 
     @classmethod
-    def generate(cls, identity: IdentityKeys, username: str, spk_id: int) -> "SignedPreKey":
+    def generate(cls, identity: IdentityKeys, spk_id: int) -> "SignedPreKey":
         priv = X25519PrivateKey.generate()
         priv_bytes = raw_private_bytes(priv)
         pub_bytes = raw_public_bytes(priv.public_key())
         sig = ed25519_private(identity.sign_priv).sign(
-            spk_signing_data(username, spk_id, pub_bytes)
+            spk_signing_data(spk_id, pub_bytes)
         )
         return cls(id=spk_id, priv=priv_bytes, pub=pub_bytes, sig=sig)
 
-    def verify(self, username: str, identity_sign_pub: bytes) -> None:
+    def verify(self, identity_sign_pub: bytes) -> None:
         try:
             ed25519_public(identity_sign_pub).verify(
-                self.sig, spk_signing_data(username, self.id, self.pub)
+                self.sig, spk_signing_data(self.id, self.pub)
             )
         except InvalidSignature as exc:
             raise InvalidPreKeySignature("firma de preclave inválida") from exc
@@ -180,7 +178,7 @@ class OneTimePreKey:
 class PreKeyBundle:
     """Bundle público que un cliente descarga para iniciar una conversación."""
 
-    username: str
+    user_id: str
     identity_dh_pub: bytes
     identity_sign_pub: bytes
     spk_id: int
@@ -192,7 +190,7 @@ class PreKeyBundle:
     def verify(self) -> None:
         try:
             ed25519_public(self.identity_sign_pub).verify(
-                self.spk_sig, spk_signing_data(self.username, self.spk_id, self.spk_pub)
+                self.spk_sig, spk_signing_data(self.spk_id, self.spk_pub)
             )
         except InvalidSignature as exc:
             raise InvalidPreKeySignature("firma de preclave inválida") from exc
@@ -201,7 +199,7 @@ class PreKeyBundle:
     def from_json(cls, data: dict) -> "PreKeyBundle":
         otpk = data.get("otpk")
         return cls(
-            username=data["username"],
+            user_id=data.get("user_id") or data["username"],
             identity_dh_pub=b64d(data["identity_dh"]),
             identity_sign_pub=b64d(data["identity_sign"]),
             spk_id=int(data["spk_id"]),

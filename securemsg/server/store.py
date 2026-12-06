@@ -1,11 +1,11 @@
 """Persistencia del servidor (SQLite).
 
 El servidor guarda:
-  * cuentas y hashes de contraseña (scrypt),
+  * cuentas identificadas por un ID numérico y hashes de contraseña (scrypt),
   * claves PÚBLICAS (identidad, SPK, OTPKs) para repartir bundles,
   * mensajes cifrados en cola para destinatarios desconectados.
 
-Nunca almacena claves privadas ni texto plano.
+Nunca almacena claves privadas ni texto plano, y no expone un directorio de usuarios.
 """
 from __future__ import annotations
 
@@ -23,8 +23,11 @@ SCRYPT_N = 2**14
 SCRYPT_R = 8
 SCRYPT_P = 1
 
+USER_ID_MIN = 100_000_000
+USER_ID_RANGE = 900_000_000
 
-class UserExists(Exception):
+
+class StoreError(Exception):
     pass
 
 
@@ -38,13 +41,14 @@ class Store:
         self._conn.execute("PRAGMA journal_mode=WAL")
         self._conn.execute("PRAGMA foreign_keys=ON")
         self._init_schema()
+        self._migrate()
 
     def _init_schema(self) -> None:
         with self._lock, self._conn:
             self._conn.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS users (
-                    username      TEXT PRIMARY KEY,
+                    user_id       TEXT PRIMARY KEY,
                     pw_salt       BLOB NOT NULL,
                     pw_hash       BLOB NOT NULL,
                     identity_dh   BLOB NOT NULL,
@@ -56,18 +60,18 @@ class Store:
                 );
 
                 CREATE TABLE IF NOT EXISTS otpks (
-                    username TEXT NOT NULL,
-                    id       INTEGER NOT NULL,
-                    pub      BLOB NOT NULL,
-                    PRIMARY KEY (username, id),
-                    FOREIGN KEY (username) REFERENCES users(username) ON DELETE CASCADE
+                    user_id TEXT NOT NULL,
+                    id      INTEGER NOT NULL,
+                    pub     BLOB NOT NULL,
+                    PRIMARY KEY (user_id, id),
+                    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
                 );
 
                 CREATE TABLE IF NOT EXISTS tokens (
                     token      TEXT PRIMARY KEY,
-                    username   TEXT NOT NULL,
+                    user_id    TEXT NOT NULL,
                     created_at REAL NOT NULL,
-                    FOREIGN KEY (username) REFERENCES users(username) ON DELETE CASCADE
+                    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
                 );
 
                 CREATE TABLE IF NOT EXISTS messages (
@@ -81,8 +85,33 @@ class Store:
 
                 CREATE INDEX IF NOT EXISTS idx_messages_pending
                     ON messages(recipient, delivered);
+
+                -- Pares que ya intercambiaron mensajes. Se usa solo para enviar
+                -- presencia a contactos y no filtrar el estado de todos los IDs.
+                CREATE TABLE IF NOT EXISTS peers (
+                    user_id    TEXT NOT NULL,
+                    peer_id    TEXT NOT NULL,
+                    created_at REAL NOT NULL,
+                    PRIMARY KEY (user_id, peer_id)
+                );
                 """
             )
+
+    def _migrate(self) -> None:
+        """Migra bases de la versión anterior basada en nombres de usuario."""
+        with self._lock:
+            with self._conn:
+                for table in ("users", "otpks", "tokens"):
+                    columns = {
+                        row["name"]
+                        for row in self._conn.execute(
+                            f"PRAGMA table_info({table})"
+                        )
+                    }
+                    if "username" in columns and "user_id" not in columns:
+                        self._conn.execute(
+                            f"ALTER TABLE {table} RENAME COLUMN username TO user_id"
+                        )
 
     # --- cuentas ------------------------------------------------------------
 
@@ -111,124 +140,130 @@ class Store:
         )
         return hmac.compare_digest(digest, expected)
 
-    def create_user(self, username: str, password: str, bundle: dict[str, Any]) -> None:
-        salt, digest = self.hash_password(password)
-        with self._lock, self._conn:
-            exists = self._conn.execute(
-                "SELECT 1 FROM users WHERE username = ?", (username,)
+    def _new_user_id(self) -> str:
+        while True:
+            candidate = str(USER_ID_MIN + secrets.randbelow(USER_ID_RANGE))
+            row = self._conn.execute(
+                "SELECT 1 FROM users WHERE user_id = ?", (candidate,)
             ).fetchone()
-            if exists:
-                raise UserExists(username)
-            self._conn.execute(
-                """INSERT INTO users
-                   (username, pw_salt, pw_hash, identity_dh, identity_sign,
-                    spk_id, spk_pub, spk_sig, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (
-                    username,
-                    salt,
-                    digest,
-                    bundle["identity_dh"],
-                    bundle["identity_sign"],
-                    bundle["spk_id"],
-                    bundle["spk_pub"],
-                    bundle["spk_sig"],
-                    time.time(),
-                ),
-            )
-            for otpk in bundle.get("otpks", []):
-                self._conn.execute(
-                    "INSERT OR REPLACE INTO otpks (username, id, pub) VALUES (?, ?, ?)",
-                    (username, otpk["id"], otpk["pub"]),
-                )
+            if not row:
+                return candidate
 
-    def verify_login(self, username: str, password: str) -> bool:
+    def create_user(self, password: str, bundle: dict[str, Any]) -> str:
+        """Crea la cuenta con un ID numérico único y devuelve el ID."""
+        salt, digest = self.hash_password(password)
+        with self._lock:
+            for _ in range(8):
+                user_id = self._new_user_id()
+                try:
+                    with self._conn:
+                        self._conn.execute(
+                            """INSERT INTO users
+                               (user_id, pw_salt, pw_hash, identity_dh, identity_sign,
+                                spk_id, spk_pub, spk_sig, created_at)
+                               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                            (
+                                user_id,
+                                salt,
+                                digest,
+                                bundle["identity_dh"],
+                                bundle["identity_sign"],
+                                bundle["spk_id"],
+                                bundle["spk_pub"],
+                                bundle["spk_sig"],
+                                time.time(),
+                            ),
+                        )
+                        for otpk in bundle.get("otpks", []):
+                            self._conn.execute(
+                                "INSERT OR REPLACE INTO otpks (user_id, id, pub) VALUES (?, ?, ?)",
+                                (user_id, otpk["id"], otpk["pub"]),
+                            )
+                    return user_id
+                except sqlite3.IntegrityError:
+                    continue
+        raise StoreError("no se pudo asignar un ID único")
+
+    def verify_login(self, user_id: str, password: str) -> bool:
         with self._lock:
             row = self._conn.execute(
-                "SELECT pw_salt, pw_hash FROM users WHERE username = ?", (username,)
+                "SELECT pw_salt, pw_hash FROM users WHERE user_id = ?", (user_id,)
             ).fetchone()
         if not row:
-            # Mismo costo para no filtrar qué usuarios existen.
+            # Mismo costo para no filtrar qué IDs existen.
             self.check_password(password, b"\x00" * 16, b"\x00" * 32)
             return False
         return self.check_password(password, row["pw_salt"], row["pw_hash"])
 
-    def user_exists(self, username: str) -> bool:
+    def user_exists(self, user_id: str) -> bool:
         with self._lock:
             row = self._conn.execute(
-                "SELECT 1 FROM users WHERE username = ?", (username,)
+                "SELECT 1 FROM users WHERE user_id = ?", (user_id,)
             ).fetchone()
         return row is not None
 
-    def list_users(self) -> list[str]:
-        with self._lock:
-            rows = self._conn.execute(
-                "SELECT username FROM users ORDER BY username"
-            ).fetchall()
-        return [r["username"] for r in rows]
-
     # --- tokens -------------------------------------------------------------
 
-    def create_token(self, username: str) -> str:
+    def create_token(self, user_id: str) -> str:
         token = secrets.token_urlsafe(32)
         with self._lock, self._conn:
             self._conn.execute(
-                "INSERT INTO tokens (token, username, created_at) VALUES (?, ?, ?)",
-                (token, username, time.time()),
+                "INSERT INTO tokens (token, user_id, created_at) VALUES (?, ?, ?)",
+                (token, user_id, time.time()),
             )
         return token
 
-    def username_for_token(self, token: str) -> str | None:
+    def user_for_token(self, token: str) -> str | None:
         with self._lock:
             row = self._conn.execute(
-                "SELECT username FROM tokens WHERE token = ?", (token,)
+                "SELECT user_id FROM tokens WHERE token = ?", (token,)
             ).fetchone()
-        return row["username"] if row else None
+        return row["user_id"] if row else None
 
     # --- bundles / preclaves ------------------------------------------------
 
-    def add_otpks(self, username: str, otpks: list[dict[str, Any]]) -> int:
+    def add_otpks(self, user_id: str, otpks: list[dict[str, Any]]) -> int:
         with self._lock, self._conn:
             for otpk in otpks:
                 self._conn.execute(
-                    "INSERT OR REPLACE INTO otpks (username, id, pub) VALUES (?, ?, ?)",
-                    (username, otpk["id"], otpk["pub"]),
+                    "INSERT OR REPLACE INTO otpks (user_id, id, pub) VALUES (?, ?, ?)",
+                    (user_id, otpk["id"], otpk["pub"]),
                 )
-        return self.count_otpks(username)
+        return self.count_otpks(user_id)
 
-    def count_otpks(self, username: str) -> int:
+    def count_otpks(self, user_id: str) -> int:
         with self._lock:
             row = self._conn.execute(
-                "SELECT COUNT(*) AS n FROM otpks WHERE username = ?", (username,)
+                "SELECT COUNT(*) AS n FROM otpks WHERE user_id = ?", (user_id,)
             ).fetchone()
         return int(row["n"])
 
-    def take_bundle(self, username: str) -> dict[str, Any] | None:
+    def take_bundle(self, user_id: str) -> dict[str, Any] | None:
         """Devuelve el bundle público y consume una OTPK de forma atómica."""
         with self._lock, self._conn:
             row = self._conn.execute(
-                """SELECT username, identity_dh, identity_sign,
+                """SELECT user_id, identity_dh, identity_sign,
                           spk_id, spk_pub, spk_sig
-                   FROM users WHERE username = ?""",
-                (username,),
+                   FROM users WHERE user_id = ?""",
+                (user_id,),
             ).fetchone()
             if not row:
                 return None
             otpk = self._conn.execute(
-                "SELECT id, pub FROM otpks WHERE username = ? ORDER BY id LIMIT 1",
-                (username,),
+                "SELECT id, pub FROM otpks WHERE user_id = ? ORDER BY id LIMIT 1",
+                (user_id,),
             ).fetchone()
             if otpk:
                 self._conn.execute(
-                    "DELETE FROM otpks WHERE username = ? AND id = ?",
-                    (username, otpk["id"]),
+                    "DELETE FROM otpks WHERE user_id = ? AND id = ?",
+                    (user_id, otpk["id"]),
                 )
             remaining = self._conn.execute(
-                "SELECT COUNT(*) AS n FROM otpks WHERE username = ?", (username,)
+                "SELECT COUNT(*) AS n FROM otpks WHERE user_id = ?", (user_id,)
             ).fetchone()["n"]
 
         return {
-            "username": row["username"],
+            "user_id": row["user_id"],
             "identity_dh": row["identity_dh"],
             "identity_sign": row["identity_sign"],
             "spk_id": row["spk_id"],
@@ -240,7 +275,9 @@ class Store:
 
     # --- mensajes -----------------------------------------------------------
 
-    def store_message(self, sender: str, recipient: str, envelope: dict[str, Any]) -> tuple[int, float]:
+    def store_message(
+        self, sender: str, recipient: str, envelope: dict[str, Any]
+    ) -> tuple[int, float]:
         ts = time.time()
         payload = json.dumps(envelope, separators=(",", ":"))
         with self._lock, self._conn:
@@ -249,15 +286,27 @@ class Store:
                 (sender, recipient, payload, ts),
             )
             msg_id = int(cur.lastrowid)
+            self._conn.executemany(
+                "INSERT OR IGNORE INTO peers (user_id, peer_id, created_at) VALUES (?, ?, ?)",
+                ((sender, recipient, ts), (recipient, sender, ts)),
+            )
         return msg_id, ts
 
-    def pending_messages(self, username: str, limit: int = 500) -> list[dict[str, Any]]:
+    def peers_of(self, user_id: str) -> set[str]:
+        """IDs con los que el usuario ya intercambió al menos un mensaje."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT peer_id FROM peers WHERE user_id = ?", (user_id,)
+            ).fetchall()
+        return {row["peer_id"] for row in rows}
+
+    def pending_messages(self, user_id: str, limit: int = 500) -> list[dict[str, Any]]:
         with self._lock:
             rows = self._conn.execute(
                 """SELECT id, sender, envelope, ts FROM messages
                    WHERE recipient = ? AND delivered = 0
                    ORDER BY id LIMIT ?""",
-                (username, limit),
+                (user_id, limit),
             ).fetchall()
         return [
             {
@@ -270,12 +319,13 @@ class Store:
         ]
 
     def mark_delivered(self, ids: list[int]) -> None:
+        """Elimina los sobres ya entregados: el servidor no archiva mensajes."""
         if not ids:
             return
         placeholders = ",".join("?" for _ in ids)
         with self._lock, self._conn:
             self._conn.execute(
-                f"UPDATE messages SET delivered = 1 WHERE id IN ({placeholders})", ids
+                f"DELETE FROM messages WHERE id IN ({placeholders})", ids
             )
 
     def close(self) -> None:
