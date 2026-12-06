@@ -20,7 +20,8 @@ services:
     depends_on:
       - server
     environment:
-      DOMAIN: ${DOMAIN:?Definí DOMAIN, por ejemplo chat.tudominio.com}
+      # Solo se usa con: DOMAIN=chat.tudominio.com docker compose --profile tls up -d
+      DOMAIN: ${DOMAIN:-}
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data

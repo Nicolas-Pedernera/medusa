@@ -95,7 +95,7 @@ La base SQLite vive en el volumen `securemsg-data`. Hacé backups con SQLite
 consistente:
 
 ```bash
-docker compose exec server python - <<'PY'
+docker compose exec -T server python - <<'PY'
 import sqlite3
 src = sqlite3.connect("/data/server.db")
 dst = sqlite3.connect("/data/backup.db")
