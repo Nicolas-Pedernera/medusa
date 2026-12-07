@@ -2,6 +2,20 @@
 
 Objetivo: servidor siempre activo, con HTTPS/WSS, **sin costo mensual**.
 
+## Instalación rápida en Oracle
+
+Después de crear la VM (paso 1) y abrir los puertos **80/tcp** y **443/tcp**:
+
+```bash
+ssh ubuntu@TU_IP
+git clone https://github.com/Nicolas-Pedernera/medusa.git
+cd medusa
+DOMAIN=chat-tunombre.duckdns.org bash deploy/oracle-bootstrap.sh
+```
+
+El script instala Docker, configura el firewall, levanta el servidor con TLS
+y programa un backup diario de la base (retención de 14 días).
+
 ## Opción recomendada: Oracle Cloud Always Free
 
 Oracle ofrece una VM ARM **Always Free** (sin fecha de vencimiento) con hasta
