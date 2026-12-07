@@ -1,4 +1,4 @@
-"""Cliente HTTP + WebSocket contra el servidor SecureMsg."""
+"""Cliente HTTP + WebSocket contra el servidor Medusa."""
 from __future__ import annotations
 
 import json
@@ -98,6 +98,11 @@ class ApiClient:
             "POST", "/api/send", token, {"to": to, "envelope": envelope}
         )
 
+    def set_presence(self, token: str, visible: bool) -> None:
+        self._request(
+            "POST", "/api/presence", token, {"visible": bool(visible)}
+        )
+
 
 class WebSocketListener(threading.Thread):
     """Hilo de fondo que mantiene la conexión WebSocket y reconecta solo."""
@@ -108,9 +113,13 @@ class WebSocketListener(threading.Thread):
         token: str,
         on_message: Callable[[dict[str, Any]], None],
         on_status: Callable[[str], None],
+        invisible: bool = False,
     ):
-        super().__init__(daemon=True, name="securemsg-ws")
-        self.url = f"{ws_base_url(base_url)}/ws?token={quote(token)}"
+        super().__init__(daemon=True, name="medusa-ws")
+        url = f"{ws_base_url(base_url)}/ws?token={quote(token)}"
+        if invisible:
+            url += "&invisible=1"
+        self.url = url
         self._on_message = on_message
         self._on_status = on_status
         self._stop = threading.Event()
@@ -125,7 +134,7 @@ class WebSocketListener(threading.Thread):
                     self.url,
                     open_timeout=10,
                     ping_interval=20,
-                    max_size=2**20,
+                    max_size=None,  # adjuntos cifrados; el servidor valida el tamaño
                 ) as ws:
                     self._on_status("connected")
                     while not self._stop.is_set():

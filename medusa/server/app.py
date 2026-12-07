@@ -1,4 +1,4 @@
-"""API del servidor SecureMsg (FastAPI + WebSocket).
+"""API del servidor Medusa (FastAPI + WebSocket).
 
 Plataforma privada: no hay directorio público de usuarios. Cada cuenta tiene un
 ID numérico que el usuario comparte manualmente con sus contactos.
@@ -26,15 +26,16 @@ from pydantic import BaseModel, Field
 
 from .store import Store, StoreError
 
-USER_ID_RE = re.compile(r"^\d{9}$")
-MAX_ENVELOPE_BYTES = 128 * 1024
+# Los IDs nuevos tienen 10 dígitos; se aceptan 9 para cuentas antiguas.
+USER_ID_RE = re.compile(r"^\d{9,10}$")
+MAX_ENVELOPE_BYTES = 24 * 1024 * 1024
 
-DB_PATH = Path(os.environ.get("SECUREMSG_DB", "server.db"))
+DB_PATH = Path(os.environ.get("MEDUSA_DB", "server.db"))
 store = Store(DB_PATH)
 
-_docs_enabled = os.environ.get("SECUREMSG_DOCS") == "1"
+_docs_enabled = os.environ.get("MEDUSA_DOCS") == "1"
 app = FastAPI(
-    title="SecureMsg",
+    title="Medusa",
     version="0.2.0",
     description="Relay privado de mensajes cifrados extremo a extremo.",
     docs_url="/docs" if _docs_enabled else None,
@@ -78,6 +79,10 @@ class SendRequest(BaseModel):
     envelope: dict[str, Any]
 
 
+class PresenceRequest(BaseModel):
+    visible: bool
+
+
 # --- utilidades ------------------------------------------------------------
 
 def _b64(value: str, expected: int | None, field: str) -> bytes:
@@ -92,7 +97,7 @@ def _b64(value: str, expected: int | None, field: str) -> bytes:
 
 def _validate_user_id(user_id: str) -> None:
     if not USER_ID_RE.match(user_id):
-        raise HTTPException(400, "ID inválido: debe tener 9 dígitos")
+        raise HTTPException(400, "ID inválido: debe tener 10 dígitos")
 
 
 def _decode_bundle(bundle: BundleIn) -> dict[str, Any]:
@@ -145,6 +150,8 @@ def current_user(
 class ConnectionManager:
     def __init__(self) -> None:
         self._connections: dict[str, set[WebSocket]] = {}
+        # Usuarios conectados pero que eligieron no mostrarse "en línea".
+        self.invisible: set[str] = set()
 
     async def connect(self, user_id: str, websocket: WebSocket) -> None:
         await websocket.accept()
@@ -159,6 +166,9 @@ class ConnectionManager:
 
     def is_online(self, user_id: str) -> bool:
         return bool(self._connections.get(user_id))
+
+    def is_visible(self, user_id: str) -> bool:
+        return self.is_online(user_id) and user_id not in self.invisible
 
     async def send_to(self, user_id: str, message: dict[str, Any]) -> bool:
         sockets = list(self._connections.get(user_id, ()))
@@ -249,6 +259,19 @@ def upload_prekeys(
     return {"otpk_count": count}
 
 
+@app.post("/api/presence")
+async def set_presence(
+    req: PresenceRequest, user: Annotated[str, Depends(current_user)]
+) -> dict[str, bool]:
+    """Permite aparecer "en línea" o pasar desapercibido (invisible)."""
+    if req.visible:
+        manager.invisible.discard(user)
+    else:
+        manager.invisible.add(user)
+    await _notify_presence(user, req.visible and manager.is_online(user))
+    return {"visible": req.visible}
+
+
 @app.get("/api/my-prekeys")
 def my_prekeys(user: Annotated[str, Depends(current_user)]) -> dict[str, int]:
     return {"otpk_count": store.count_otpks(user)}
@@ -284,13 +307,19 @@ async def send(
 # --- WebSocket --------------------------------------------------------------
 
 @app.websocket("/ws")
-async def websocket_endpoint(websocket: WebSocket, token: str = Query(default="")) -> None:
+async def websocket_endpoint(
+    websocket: WebSocket,
+    token: str = Query(default=""),
+    invisible: int = Query(default=0),
+) -> None:
     user_id = store.user_for_token(token)
     if not user_id:
         await websocket.close(code=4401)
         return
 
     await manager.connect(user_id, websocket)
+    if invisible:
+        manager.invisible.add(user_id)
     try:
         await websocket.send_json(
             {
@@ -316,11 +345,12 @@ async def websocket_endpoint(websocket: WebSocket, token: str = Query(default=""
 
         # Snapshot de presencia, solo para pares conocidos.
         for peer in store.peers_of(user_id):
-            if manager.is_online(peer):
+            if manager.is_visible(peer):
                 await websocket.send_json(
                     {"type": "presence", "user": peer, "online": True}
                 )
-        await _notify_presence(user_id, True)
+        if manager.is_visible(user_id):
+            await _notify_presence(user_id, True)
 
         while True:
             raw = await websocket.receive_text()

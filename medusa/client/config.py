@@ -1,8 +1,8 @@
 """Configuración del cliente.
 
 La dirección del servidor no se muestra en la interfaz (plataforma privada).
-Se puede fijar con la variable de entorno SECUREMSG_SERVER o en
-``~/.securemsg/config.json`` con la forma ``{"server_url": "https://..."}``.
+Se puede fijar con la variable de entorno MEDUSA_SERVER o en
+``~/.medusa/config.json`` con la forma ``{"server_url": "https://..."}``.
 """
 from __future__ import annotations
 
@@ -13,8 +13,40 @@ from pathlib import Path
 DEFAULT_SERVER = "http://127.0.0.1:8000"
 
 
+def _migrate_legacy_home(target: Path) -> None:
+    """Renombra la carpeta de datos antigua (~/.obscura o ~/.securemsg) una vez."""
+    if target.exists():
+        return
+    for name in (".obscura", ".securemsg"):
+        legacy = Path.home() / name
+        if not legacy.exists():
+            continue
+        try:
+            legacy.rename(target)
+            return
+        except OSError:
+            pass
+
+
 def config_dir() -> Path:
-    return Path(os.environ.get("SECUREMSG_HOME", Path.home() / ".securemsg"))
+    override = os.environ.get("MEDUSA_HOME")
+    if override:
+        return Path(override)
+    target = Path.home() / ".medusa"
+    _migrate_legacy_home(target)
+    return target
+
+
+def attachments_dir() -> Path:
+    """Carpeta local para adjuntos ya descifrados (solo en este equipo)."""
+    path = config_dir() / "media" / "attachments"
+    path.mkdir(parents=True, exist_ok=True)
+    try:
+        os.chmod(path.parent, 0o700)
+        os.chmod(path, 0o700)
+    except OSError:
+        pass
+    return path
 
 
 def _packaged_default() -> str:
@@ -31,7 +63,7 @@ def _packaged_default() -> str:
 
 
 def server_url() -> str:
-    from_env = os.environ.get("SECUREMSG_SERVER")
+    from_env = os.environ.get("MEDUSA_SERVER")
     if from_env:
         return from_env.rstrip("/")
 

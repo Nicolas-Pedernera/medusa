@@ -23,8 +23,9 @@ SCRYPT_N = 2**14
 SCRYPT_R = 8
 SCRYPT_P = 1
 
-USER_ID_MIN = 100_000_000
-USER_ID_RANGE = 900_000_000
+# IDs de 10 dígitos (el primero nunca es 0), elegidos al azar por el servidor.
+USER_ID_MIN = 1_000_000_000
+USER_ID_RANGE = 9_000_000_000
 
 
 class StoreError(Exception):

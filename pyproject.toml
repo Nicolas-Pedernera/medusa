@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "securemsg"
+name = "medusa"
 version = "0.2.0"
 description = "Mensajería de escritorio con cifrado extremo a extremo (X3DH + Double Ratchet)"
 readme = "README.md"
@@ -19,13 +19,16 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+# QtMultimedia (audio con la API de Qt). Sin esto, en Linux se usan
+# arecord/pw-record y ffplay/aplay del sistema.
+audio = ["PySide6-Addons>=6.6"]
 
 [project.scripts]
-securemsg-server = "securemsg.server.cli:main"
-securemsg-client = "securemsg.client.cli:main"
+medusa-server = "medusa.server.cli:main"
+medusa-client = "medusa.client.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["securemsg*"]
+include = ["medusa*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

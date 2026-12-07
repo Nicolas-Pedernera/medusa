@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Arranca el cliente de escritorio SecureMsg."""
+"""Arranca el cliente de escritorio Medusa."""
 from __future__ import annotations
 
 import sys
 
 
 def main() -> None:
-    from securemsg.client.ui import AppController
+    from medusa.client.ui import AppController
 
     controller = AppController()
     sys.exit(controller.start())

@@ -5,7 +5,7 @@ Objetivo: servidor siempre activo, con HTTPS/WSS, **sin costo mensual**.
 ## Opción recomendada: Oracle Cloud Always Free
 
 Oracle ofrece una VM ARM **Always Free** (sin fecha de vencimiento) con hasta
-4 OCPU y 24 GB de RAM en total. SecureMsg usa muy pocos recursos: 1 OCPU y
+4 OCPU y 24 GB de RAM en total. Medusa usa muy pocos recursos: 1 OCPU y
 1–2 GB sobran. La tarjeta se usa solo para verificar la cuenta; si te quedás
 dentro de Always Free no se cobra.
 
@@ -46,8 +46,8 @@ Necesitás un dominio o subdominio gratuito. Por ejemplo, creá uno en
 [DuckDNS](https://www.duckdns.org/) y apuntalo a la IP pública de la VM.
 
 ```bash
-git clone <URL-DEL-REPO-PRIVADO> securemsg
-cd securemsg
+git clone <URL-DEL-REPO-PRIVADO> medusa
+cd medusa
 
 export DOMAIN=chat-tuNombre.duckdns.org
 docker compose --profile tls up -d --build
@@ -67,31 +67,31 @@ curl https://$DOMAIN/api/health
 En cada equipo cliente:
 
 ```bash
-export SECUREMSG_SERVER="https://$DOMAIN"
-securemsg-client
+export MEDUSA_SERVER="https://$DOMAIN"
+medusa-client
 ```
 
-O creá `~/.securemsg/config.json`:
+O creá `~/.medusa/config.json`:
 
 ```json
 { "server_url": "https://chat-tuNombre.duckdns.org" }
 ```
 
-Para una app instalable, ese archivo (o `securemsg/client/default_server.txt`)
+Para una app instalable, ese archivo (o `medusa/client/default_server.txt`)
 se puede incluir en el instalador, así el usuario final nunca ve la dirección
 del servidor.
 
 ### 5. Actualizaciones
 
 ```bash
-cd securemsg
+cd medusa
 git pull
 docker compose --profile tls up -d --build
 ```
 
 ### 6. Copias de seguridad
 
-La base SQLite vive en el volumen `securemsg-data`. Hacé backups con SQLite
+La base SQLite vive en el volumen `medusa-data`. Hacé backups con SQLite
 consistente:
 
 ```bash
@@ -118,7 +118,7 @@ gestionado en Cloudflare; no hace falta abrir puertos en el router.
 
 ```bash
 # Servidor local
-SECUREMSG_DB=./server.db ./run_server.py
+MEDUSA_DB=./server.db ./run_server.py
 
 # En otra terminal
 cloudflared tunnel --url http://127.0.0.1:8000
@@ -131,13 +131,13 @@ con nombre y un registro DNS. Si el equipo se apaga, el servicio se cae.
 
 ## Opción VPS tradicional
 
-Cualquier VPS de 1 GB alcanza. Instalá el proyecto en `/opt/securemsg`, creá
-un usuario `securemsg`, y usá:
+Cualquier VPS de 1 GB alcanza. Instalá el proyecto en `/opt/medusa`, creá
+un usuario `medusa`, y usá:
 
 ```bash
-sudo cp deploy/securemsg.service /etc/systemd/system/
+sudo cp deploy/medusa.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now securemsg
+sudo systemctl enable --now medusa
 ```
 
 Poné Caddy o Nginx delante para TLS:
@@ -150,8 +150,8 @@ chat.tudominio.com {
 
 ## Notas de privacidad
 
-- `SECUREMSG_DOCS=1` habilita `/docs`; por defecto está apagado.
-- Los access logs de Uvicorn están apagados por defecto (`SECUREMSG_ACCESS_LOG=1`
+- `MEDUSA_DOCS=1` habilita `/docs`; por defecto está apagado.
+- Los access logs de Uvicorn están apagados por defecto (`MEDUSA_ACCESS_LOG=1`
   para activarlos), así no se almacenan IPs de los usuarios.
 - El servidor no conoce nombres, apodos ni contenido: solo IDs, claves públicas
   y sobres cifrados.

@@ -1,4 +1,4 @@
-# 🔒 SecureMsg
+# 🔒 Medusa
 
 Mensajería de escritorio **privada** con **cifrado extremo a extremo (E2EE)** real,
 pensada como producto de privacidad. Se entra con **ID + contraseña**, sin exponer
@@ -14,12 +14,17 @@ que Signal: **X3DH + Double Ratchet**.
 
 ## Características
 
-- 🆔 **Acceso con ID numérico**: cada cuenta recibe un ID de 9 dígitos que se comparte solo con contactos.
+- 🆔 **Acceso con ID numérico**: cada cuenta recibe un ID aleatorio de 10 dígitos que se comparte solo con contactos.
 - 🙈 **Sin directorio de usuarios**: no hay listado global; los contactos se agregan a mano por ID.
 - 🖥️ **Plataforma privada**: la dirección del servidor no aparece en la UI (se configura por entorno).
 - 🔐 **E2EE real**: X3DH para el acuerdo de claves y Double Ratchet por mensaje.
 - 🧂 **Forward secrecy**: cada mensaje usa una clave nueva.
 - 📨 **Mensajes fuera de orden**: el Double Ratchet guarda claves saltadas.
+- 🎙️ **Audios, imágenes y videos**: notas de voz grabadas y archivos compartidos, todo cifrado E2E.
+- 🛡️ **Protección de pantalla**: bloqueo de capturas donde el sistema lo permite y ocultamiento del chat al perder el foco.
+- 🌐 **Sin internet**: el servidor puede correr en tu equipo o en red local; sin servidor, el cliente abre tu bóveda en modo solo lectura.
+- 👻 **Modo invisible**: podés ocultar tu estado en línea desde Ajustes.
+- ✓✓ **Confirmaciones**: tildes de entrega y lectura, desactivables desde Ajustes.
 - ⚡ **Tiempo real** por WebSocket, con **cola offline** en el servidor.
 - 🗝️ **Bóveda local cifrada**: claves privadas, sesiones e historial protegidos con la contraseña (scrypt + AES-256-GCM).
 - 👤 **TOFU + huellas**: detecta cambios de identidad (posible MITM) y muestra huellas verificables.
@@ -66,7 +71,7 @@ Las privadas quedan en la bóveda local cifrada del dispositivo.
 
 No existe un directorio de usuarios. Para hablar con alguien:
 
-1. La otra persona comparte su **ID de 9 dígitos**.
+1. La otra persona comparte su **ID de 10 dígitos**.
 2. Lo agregás desde **+ → Agregar contacto por ID**.
 3. Recién ahí se puede iniciar el chat.
 
@@ -113,7 +118,7 @@ Si el servidor altera un solo byte, el descifrado falla.
 
 ```bash
 # Cloná el repositorio privado y entrá a la carpeta del proyecto
-cd securemsg
+cd medusa
 python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -e .                   # o: pip install -r requirements.txt
@@ -126,7 +131,7 @@ pip install -e .                   # o: pip install -r requirements.txt
 ```bash
 python3 run_server.py
 # o, si instalaste el paquete:
-securemsg-server
+medusa-server
 ```
 
 Por defecto escucha en `http://127.0.0.1:8000`.
@@ -136,13 +141,13 @@ Por defecto escucha en `http://127.0.0.1:8000`.
 ```bash
 python3 run_client.py
 # o:
-securemsg-client
+medusa-client
 ```
 
 **3) Crear cuenta**
 
 - Elegí una contraseña (mínimo 8 caracteres) y tocá **Crear cuenta nueva**.
-- La app te muestra tu **ID de 9 dígitos** y lo copia al portapapeles. Guardalo.
+- La app te muestra tu **ID de 10 dígitos** y lo copia al portapapeles. Guardalo.
 - Pasalo a tus contactos para que te agreguen.
 
 **4) Agregar un contacto**
@@ -171,33 +176,33 @@ securemsg-client
 La dirección del servidor **no se muestra** en la interfaz. Se define así:
 
 ```bash
-export SECUREMSG_SERVER="https://chat.tudominio.com"
+export MEDUSA_SERVER="https://chat.tudominio.com"
 ```
 
-o en `~/.securemsg/config.json`:
+o en `~/.medusa/config.json`:
 
 ```json
 { "server_url": "https://chat.tudominio.com" }
 ```
 
 Para una app instalable, el instalador puede incluir
-`securemsg/client/default_server.txt` con la URL; el usuario final nunca ve ni
+`medusa/client/default_server.txt` con la URL; el usuario final nunca ve ni
 elige servidor.
 
 | Variable | Default | Descripción |
 |---|---|---|
-| `SECUREMSG_SERVER` | `http://127.0.0.1:8000` | URL del servidor (solo operador) |
-| `SECUREMSG_HOME` | `~/.securemsg` | Carpeta de bóvedas, temas y configuración local |
+| `MEDUSA_SERVER` | `http://127.0.0.1:8000` | URL del servidor (solo operador) |
+| `MEDUSA_HOME` | `~/.medusa` | Carpeta de bóvedas, temas y configuración local |
 
 ### Servidor
 
 | Variable | Default | Descripción |
 |---|---|---|
-| `SECUREMSG_HOST` | `127.0.0.1` | Interfaz donde escucha el servidor |
-| `SECUREMSG_PORT` | `8000` | Puerto del servidor |
-| `SECUREMSG_DB` | `server.db` | Ruta de la base SQLite del servidor |
-| `SECUREMSG_DOCS` | `0` | `1` habilita `/docs` (apagado por privacidad) |
-| `SECUREMSG_ACCESS_LOG` | `0` | `1` guarda logs de acceso con IPs |
+| `MEDUSA_HOST` | `127.0.0.1` | Interfaz donde escucha el servidor |
+| `MEDUSA_PORT` | `8000` | Puerto del servidor |
+| `MEDUSA_DB` | `server.db` | Ruta de la base SQLite del servidor |
+| `MEDUSA_DOCS` | `0` | `1` habilita `/docs` (apagado por privacidad) |
+| `MEDUSA_ACCESS_LOG` | `0` | `1` guarda logs de acceso con IPs |
 
 ### Despliegue gratuito 24/7
 
@@ -229,7 +234,7 @@ pytest
 ## Estructura
 
 ```
-securemsg/
+medusa/
 ├── crypto/          # X3DH, Double Ratchet, identidades, sobres
 ├── client/          # API, bóveda local, IDs, gestor de sesiones, UI PySide6
 └── server/          # FastAPI, WebSocket, SQLite
@@ -261,6 +266,7 @@ run_client.py        # arranque del cliente
 - **Recuperación de cuenta**: si se pierde la bóveda o la contraseña, no hay recuperación.
 - **Rotación de SPK**: pendiente.
 - **Autodestrucción**: borra la copia local de ambos lados, pero no puede impedir capturas de pantalla ni que el otro dispositivo esté modificado.
+- **Capturas de pantalla**: en Windows se excluye la ventana de las capturas; en Linux/macOS no existe forma confiable de impedirlas (se mitiga ocultando el contenido al perder el foco).
 
 ---
 
@@ -282,7 +288,7 @@ run_client.py        # arranque del cliente
 
 ## Aviso
 
-SecureMsg es una herramienta de privacidad para comunicación legítima. No está diseñada
+Medusa es una herramienta de privacidad para comunicación legítima. No está diseñada
 ni debe usarse para evadir la ley, cometer delitos o dañar a terceros.
 
-© 2026 SecureMsg. Todos los derechos reservados.
+© 2026 Medusa. Todos los derechos reservados.

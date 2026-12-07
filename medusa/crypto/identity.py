@@ -62,7 +62,7 @@ def ed25519_public(pub: bytes) -> Ed25519PublicKey:
 def spk_signing_data(spk_id: int, spk_pub: bytes) -> bytes:
     """Datos que se firman para autenticar una preclave firmada."""
     return (
-        b"SecureMsg-SPK-v2|"
+        b"SecureMsg-SPK-v2|"  # contexto de firma heredado: no cambiar
         + str(spk_id).encode("ascii")
         + b"|"
         + spk_pub

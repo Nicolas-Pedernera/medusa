@@ -18,8 +18,8 @@ if str(ROOT) not in sys.path:
 import httpx  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from securemsg.client.manager import register_account  # noqa: E402
-from securemsg.client.ui import MainWindow, STYLE, build_style  # noqa: E402
+from medusa.client.manager import register_account  # noqa: E402
+from medusa.client.ui import MainWindow, STYLE, build_style, palette_for  # noqa: E402
 
 
 def _free_port() -> int:
@@ -54,8 +54,8 @@ def test_gui_smoke(tmp_path: Path) -> None:
     port = _free_port()
     base = f"http://127.0.0.1:{port}"
     env = os.environ.copy()
-    env["SECUREMSG_DB"] = str(tmp_path / "server.db")
-    env["SECUREMSG_PORT"] = str(port)
+    env["MEDUSA_DB"] = str(tmp_path / "server.db")
+    env["MEDUSA_PORT"] = str(port)
     proc = subprocess.Popen(
         [sys.executable, "run_server.py"],
         cwd=str(ROOT),
@@ -64,8 +64,8 @@ def test_gui_smoke(tmp_path: Path) -> None:
         stderr=subprocess.DEVNULL,
     )
     alice = bob = None
-    previous_home = os.environ.get("SECUREMSG_HOME")
-    os.environ["SECUREMSG_HOME"] = str(tmp_path / "home")
+    previous_home = os.environ.get("MEDUSA_HOME")
+    os.environ["MEDUSA_HOME"] = str(tmp_path / "home")
     app = QApplication.instance() or QApplication([])
     app.setStyleSheet(STYLE)
     window = None
@@ -116,8 +116,12 @@ def test_gui_smoke(tmp_path: Path) -> None:
         alice.set_auto_destruct(True, 30)
         window._update_destruct_label()
         assert "30" in window.destruct_label.text()
-        assert "#f8fafc" in build_style("light").lower()
-        assert "#f2ede3" in build_style("classic").lower()
+        assert palette_for("light")["bg1"] in build_style("light").lower()
+        assert palette_for("classic")["bg1"] in build_style("classic").lower()
+        # El acento elegido se aplica y se adapta a cada tema.
+        assert palette_for("dark", "azul") != palette_for("dark", "violeta")
+        assert palette_for("light", "azul")["accent"] != palette_for("dark", "azul")["accent"]
+        assert palette_for("classic", "verde") != palette_for("dark", "verde")
         print("GUI OK: contactos por ID, recepción, envío y ajustes funcionando")
     finally:
         if window is not None:
@@ -131,9 +135,9 @@ def test_gui_smoke(tmp_path: Path) -> None:
         except subprocess.TimeoutExpired:
             proc.kill()
         if previous_home is None:
-            os.environ.pop("SECUREMSG_HOME", None)
+            os.environ.pop("MEDUSA_HOME", None)
         else:
-            os.environ["SECUREMSG_HOME"] = previous_home
+            os.environ["MEDUSA_HOME"] = previous_home
 
 
 if __name__ == "__main__":

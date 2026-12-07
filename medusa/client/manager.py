@@ -1,7 +1,9 @@
 """Gestión de cuentas, sesiones e historial en el cliente."""
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 import threading
 import time
 from pathlib import Path
@@ -24,12 +26,16 @@ from ..crypto import (
 from ..crypto.ratchet import DoubleRatchet
 from ..crypto.utils import b64d, b64e
 from .api import ApiClient, ApiError
+from .config import attachments_dir
 from .vault import Vault, VaultError, default_vault_path
 
 OTPK_BATCH = 50
 OTPK_LOW_WATERMARK = 10
 MESSAGES_PER_PEER = 2000
 SEEN_IDS_LIMIT = 2000
+# El servidor acepta sobres de hasta 24 MB; el base64 ocupa ~4/3.
+MAX_ATTACHMENT_BYTES = 12 * 1024 * 1024
+MEDIA_KINDS = ("image", "video", "audio", "file")
 
 
 class ManagerError(Exception):
@@ -37,10 +43,13 @@ class ManagerError(Exception):
 
 
 class SessionManager:
-    def __init__(self, vault: Vault, api: ApiClient, token: str):
+    def __init__(
+        self, vault: Vault, api: ApiClient, token: str, offline: bool = False
+    ):
         self.vault = vault
         self.api = api
         self.token = token
+        self.offline = offline
         self._lock = threading.RLock()
 
         data = vault.data
@@ -55,10 +64,15 @@ class SessionManager:
         data.setdefault("nickname", "")
         data.setdefault("aliases", {})
         data.setdefault("peer_names", {})
+        data.setdefault("avatar", None)
+        data.setdefault("peer_avatars", {})
         data.setdefault(
             "settings",
             {"auto_destruct": False, "auto_destruct_seconds": 60},
         )
+        data["settings"].setdefault("show_online", True)
+        data["settings"].setdefault("delivery_receipts", True)
+        data["settings"].setdefault("read_receipts", True)
 
         self.user_id: str = data.get("user_id") or data["username"]
         data["user_id"] = self.user_id
@@ -128,6 +142,24 @@ class SessionManager:
     def display_name(self, peer: str) -> str:
         return self.alias(peer) or self.peer_nickname(peer)
 
+    def avatar(self) -> dict[str, Any] | None:
+        avatar = self.data.get("avatar")
+        return avatar if isinstance(avatar, dict) else None
+
+    def set_avatar(self, path: str, thumb: str) -> None:
+        """Guarda la foto de perfil y su miniatura cifrable."""
+        with self._lock:
+            self.data["avatar"] = {"path": str(path), "thumb": str(thumb)}
+            self._persist()
+
+    def clear_avatar(self) -> None:
+        with self._lock:
+            self.data["avatar"] = None
+            self._persist()
+
+    def peer_avatar(self, peer: str) -> str:
+        return str(self.data["peer_avatars"].get(peer) or "")
+
     def set_alias(self, peer: str, alias: str) -> None:
         with self._lock:
             alias = alias.strip()[:32]
@@ -149,6 +181,33 @@ class SessionManager:
         with self._lock:
             self.data["settings"]["auto_destruct"] = bool(enabled)
             self.data["settings"]["auto_destruct_seconds"] = int(seconds)
+            self._persist()
+
+    def show_online(self) -> bool:
+        return bool(self.data["settings"].get("show_online", True))
+
+    def set_show_online(self, visible: bool) -> None:
+        """Muestra u oculta tu estado en línea (invisible) a tus contactos."""
+        with self._lock:
+            self.data["settings"]["show_online"] = bool(visible)
+            self._persist()
+        if self.offline:
+            return
+        try:
+            self.api.set_presence(self.token, visible)
+        except ApiError:
+            pass
+
+    def delivery_receipts(self) -> bool:
+        return bool(self.data["settings"].get("delivery_receipts", True))
+
+    def read_receipts(self) -> bool:
+        return bool(self.data["settings"].get("read_receipts", True))
+
+    def set_receipts(self, delivery: bool, read: bool) -> None:
+        with self._lock:
+            self.data["settings"]["delivery_receipts"] = bool(delivery)
+            self.data["settings"]["read_receipts"] = bool(read)
             self._persist()
 
     # --- helpers internos ---------------------------------------------------
@@ -205,7 +264,41 @@ class SessionManager:
         log = self.data["messages"].setdefault(peer, [])
         log.append(message)
         if len(log) > MESSAGES_PER_PEER:
+            removed = log[: len(log) - MESSAGES_PER_PEER]
+            for old in removed:
+                self._drop_media(old)
             del log[: len(log) - MESSAGES_PER_PEER]
+
+    # --- adjuntos -----------------------------------------------------------
+
+    @staticmethod
+    def _store_media(raw: bytes, name: str) -> str:
+        """Guarda el adjunto descifrado en disco (0600) y devuelve su ruta.
+
+        Se deduplica por hash: el mismo archivo no se guarda dos veces.
+        """
+        digest = hashlib.sha256(raw).hexdigest()
+        suffix = Path(name).suffix.lower()
+        if not suffix or len(suffix) > 10 or not suffix[1:].isalnum():
+            suffix = ""
+        path = attachments_dir() / f"{digest}{suffix}"
+        if not path.exists():
+            tmp = path.with_suffix(path.suffix + ".tmp")
+            tmp.write_bytes(raw)
+            os.chmod(tmp, 0o600)
+            tmp.replace(path)
+        return str(path)
+
+    @staticmethod
+    def _drop_media(message: dict[str, Any]) -> None:
+        media = message.get("media")
+        path = media.get("path") if isinstance(media, dict) else None
+        if not path:
+            return
+        try:
+            Path(path).unlink(missing_ok=True)
+        except OSError:
+            pass
 
     def _persist(self) -> None:
         while len(self.data["seen_ids"]) > SEEN_IDS_LIMIT:
@@ -226,16 +319,70 @@ class SessionManager:
         with self._lock:
             return list(self.data["messages"].get(peer, []))
 
-    def send_message(self, peer: str, text: str) -> dict[str, Any]:
+    def send_message(
+        self,
+        peer: str,
+        text: str,
+        attachment: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Envía texto y/o un adjunto (imagen, video, audio) cifrado E2E.
+
+        ``attachment`` acepta ``path`` (archivo local), ``kind``, ``name``,
+        ``mime`` y ``duration`` opcional. El archivo viaja cifrado dentro del
+        sobre; el servidor nunca ve su contenido.
+        """
         text = text.strip()
-        if not text:
+        if self.offline:
+            raise ManagerError(
+                "sin conexión al servidor: no se puede enviar (modo solo lectura)"
+            )
+        media_payload: dict[str, Any] | None = None
+        local_media: dict[str, Any] | None = None
+        if attachment:
+            source = Path(str(attachment.get("path") or "")).expanduser()
+            if not source.is_file():
+                raise ManagerError("el archivo adjunto no existe")
+            raw = source.read_bytes()
+            if not raw:
+                raise ManagerError("el archivo adjunto está vacío")
+            if len(raw) > MAX_ATTACHMENT_BYTES:
+                limit = MAX_ATTACHMENT_BYTES // (1024 * 1024)
+                raise ManagerError(
+                    f"el adjunto supera el máximo de {limit} MB"
+                )
+            kind = str(attachment.get("kind") or "file")
+            if kind not in MEDIA_KINDS:
+                kind = "file"
+            name = str(attachment.get("name") or source.name)
+            mime = str(attachment.get("mime") or "application/octet-stream")
+            duration = attachment.get("duration")
+            media_payload = {
+                "kind": kind,
+                "name": name,
+                "mime": mime,
+                "duration": duration,
+                "data": b64e(raw),
+            }
+            local_media = {
+                "kind": kind,
+                "name": name,
+                "mime": mime,
+                "duration": duration,
+                "path": self._store_media(raw, name),
+            }
+        if not text and media_payload is None:
             raise ManagerError("el mensaje está vacío")
+
         with self._lock:
             auto_destruct, destruct_seconds = self.auto_destruct()
             ttl = destruct_seconds if auto_destruct else None
-            payload = json.dumps(
-                {"text": text, "nick": self.nickname()}, ensure_ascii=False
-            )
+            body: dict[str, Any] = {"text": text, "nick": self.nickname()}
+            avatar = self.avatar()
+            if avatar and avatar.get("thumb"):
+                body["avatar"] = avatar["thumb"]
+            if media_payload is not None:
+                body["media"] = media_payload
+            payload = json.dumps(body, ensure_ascii=False)
             remaining: int | None = None
             ratchet = self.sessions.get(peer)
             if ratchet is None:
@@ -267,6 +414,9 @@ class SessionManager:
                 "mine": True,
                 "expires_at": result["ts"] + ttl if ttl else None,
             }
+            if local_media is not None:
+                message["kind"] = local_media["kind"]
+                message["media"] = local_media
             self._append_message(peer, message)
             self._persist()
 
@@ -276,6 +426,48 @@ class SessionManager:
                 except (ApiError, OSError):
                     pass
             return message
+
+    def send_receipt(self, peer: str, ids: list[int], read: bool) -> None:
+        """Avisa al contacto que sus mensajes llegaron (o se leyeron)."""
+        if not ids:
+            return
+        with self._lock:
+            ratchet = self.sessions.get(peer)
+            if ratchet is None:
+                return
+            body = {
+                "nick": self.nickname(),
+                "receipt": {"ids": ids, "read": bool(read)},
+            }
+            payload = json.dumps(body, ensure_ascii=False)
+            envelope = encrypt_next(self.user_id, peer, ratchet, payload, None)
+            try:
+                self.api.send(self.token, peer, envelope)
+            finally:
+                # El ratchet avanzó aunque falle el envío.
+                self._persist()
+
+    def mark_read(self, peer: str) -> None:
+        """Marca como leídos los mensajes recibidos y avisa al contacto."""
+        if not self.read_receipts():
+            return
+        with self._lock:
+            ids: list[int] = []
+            for message in self.data["messages"].get(peer, []):
+                if (
+                    not message.get("mine")
+                    and not message.get("read_acked")
+                    and isinstance(message.get("id"), int)
+                ):
+                    message["read_acked"] = True
+                    ids.append(message["id"])
+            if not ids:
+                return
+            self._persist()
+        try:
+            self.send_receipt(peer, ids, read=True)
+        except (ApiError, OSError):
+            pass
 
     def receive_message(self, item: dict[str, Any]) -> dict[str, Any] | None:
         """Procesa un mensaje recibido por WebSocket. Devuelve el mensaje o None."""
@@ -335,6 +527,28 @@ class SessionManager:
                 parsed = json.loads(plaintext or "")
             except (ValueError, TypeError):
                 parsed = None
+            if isinstance(parsed, dict) and isinstance(parsed.get("receipt"), dict):
+                info = parsed["receipt"]
+                ids = {
+                    int(value)
+                    for value in info.get("ids", [])
+                    if str(value).isdigit()
+                }
+                is_read = bool(info.get("read"))
+                for message in self.data["messages"].get(peer, []):
+                    if message.get("mine") and message.get("id") in ids:
+                        message["delivered"] = True
+                        if is_read:
+                            message["read"] = True
+                if msg_id is not None:
+                    self.data["seen_ids"].append(msg_id)
+                self._persist()
+                return {
+                    "receipt": True,
+                    "from": peer,
+                    "ids": sorted(ids),
+                    "read": is_read,
+                }
             if isinstance(parsed, dict) and isinstance(parsed.get("text"), str):
                 text = parsed["text"]
                 remote_nick = " ".join(
@@ -342,6 +556,32 @@ class SessionManager:
                 )[:32]
                 if remote_nick:
                     self.data["peer_names"][peer] = remote_nick
+            if isinstance(parsed, dict) and isinstance(parsed.get("avatar"), str):
+                try:
+                    avatar_raw = b64d(parsed["avatar"])
+                except Exception:  # noqa: BLE001 - miniatura corrupta: se ignora
+                    avatar_raw = b""
+                if avatar_raw:
+                    stored = self._store_media(avatar_raw, f"avatar-{peer}.jpg")
+                    if self.data["peer_avatars"].get(peer) != stored:
+                        self.data["peer_avatars"][peer] = stored
+            media: dict[str, Any] | None = None
+            if isinstance(parsed, dict) and isinstance(parsed.get("media"), dict):
+                info = parsed["media"]
+                try:
+                    raw = b64d(str(info.get("data") or ""))
+                except Exception:  # noqa: BLE001 - adjunto corrupto: se ignora
+                    raw = b""
+                if raw:
+                    name = str(info.get("name") or "adjunto")
+                    kind = str(info.get("kind") or "file")
+                    media = {
+                        "kind": kind if kind in MEDIA_KINDS else "file",
+                        "name": name,
+                        "mime": str(info.get("mime") or ""),
+                        "duration": info.get("duration"),
+                        "path": self._store_media(raw, name),
+                    }
             message = {
                 "id": msg_id if msg_id is not None else f"local-{time.time_ns()}",
                 "from": peer,
@@ -350,10 +590,18 @@ class SessionManager:
                 "mine": False,
                 "expires_at": received_ts + ttl if ttl else None,
             }
+            if media is not None:
+                message["kind"] = media["kind"]
+                message["media"] = media
             if msg_id is not None:
                 self.data["seen_ids"].append(msg_id)
             self._append_message(peer, message)
             self._persist()
+            if self.delivery_receipts() and isinstance(msg_id, int):
+                try:
+                    self.send_receipt(peer, [msg_id], read=False)
+                except (ApiError, OSError):
+                    pass
             return message
 
     def purge_expired(self, now: float | None = None) -> set[str]:
@@ -362,11 +610,12 @@ class SessionManager:
         changed: set[str] = set()
         with self._lock:
             for peer, log in self.data["messages"].items():
-                kept = [
-                    m
-                    for m in log
-                    if not m.get("expires_at") or m["expires_at"] > now
-                ]
+                kept = []
+                for m in log:
+                    if m.get("expires_at") and m["expires_at"] <= now:
+                        self._drop_media(m)
+                    else:
+                        kept.append(m)
                 if len(kept) != len(log):
                     self.data["messages"][peer] = kept
                     changed.add(peer)
@@ -442,6 +691,12 @@ def login_account(
     api = ApiClient(server_url)
     try:
         response = api.login(user_id, password)
+    except ApiError as exc:
+        if exc.status != 0:
+            api.close()
+            raise
+        # Servidor inaccesible: se abre la bóveda local en modo solo lectura.
+        return SessionManager(vault, api, "", offline=True)
     except Exception:
         api.close()
         raise

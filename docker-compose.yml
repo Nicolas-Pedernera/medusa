@@ -1,20 +1,20 @@
 services:
   server:
     build: .
-    container_name: securemsg-server
+    container_name: medusa-server
     restart: unless-stopped
     environment:
-      SECUREMSG_HOST: 0.0.0.0
-      SECUREMSG_PORT: "8000"
-      SECUREMSG_DB: /data/server.db
+      MEDUSA_HOST: 0.0.0.0
+      MEDUSA_PORT: "8000"
+      MEDUSA_DB: /data/server.db
     volumes:
-      - securemsg-data:/data
+      - medusa-data:/data
     ports:
       - "127.0.0.1:8000:8000"
 
   caddy:
     image: caddy:2
-    container_name: securemsg-caddy
+    container_name: medusa-caddy
     restart: unless-stopped
     profiles: ["tls"]
     depends_on:
@@ -32,6 +32,6 @@ services:
       - "443:443/udp"
 
 volumes:
-  securemsg-data:
+  medusa-data:
   caddy-data:
   caddy-config:

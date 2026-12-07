@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import copy
 
-from securemsg.crypto import (
+from medusa.crypto import (
     IdentityKeys,
     InvalidPreKeySignature,
     OneTimePreKey,
@@ -14,8 +14,8 @@ from securemsg.crypto import (
     encrypt_first,
     encrypt_next,
 )
-from securemsg.crypto.ratchet import DoubleRatchet
-from securemsg.crypto.utils import fingerprint
+from medusa.crypto.ratchet import DoubleRatchet
+from medusa.crypto.utils import fingerprint
 
 
 def _bundle(user_id: str, identity: IdentityKeys, spk: SignedPreKey, otpk=None) -> PreKeyBundle:

@@ -5,6 +5,7 @@ usuarios, intercambia mensajes y comprueba que el servidor solo guarda ciphertex
 """
 from __future__ import annotations
 
+import base64
 import os
 import queue
 import socket
@@ -20,12 +21,12 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from securemsg.client.api import ApiClient, ApiError, WebSocketListener  # noqa: E402
-from securemsg.client.manager import (  # noqa: E402
+from medusa.client.api import ApiClient, ApiError, WebSocketListener  # noqa: E402
+from medusa.client.manager import (  # noqa: E402
     login_account,
     register_account,
 )
-from securemsg.client.vault import Vault, VaultError  # noqa: E402
+from medusa.client.vault import Vault, VaultError  # noqa: E402
 
 
 def _free_port() -> int:
@@ -83,8 +84,8 @@ def test_end_to_end(tmp_path: Path):
     base = f"http://127.0.0.1:{port}"
     db = tmp_path / "server.db"
     env = os.environ.copy()
-    env["SECUREMSG_DB"] = str(db)
-    env["SECUREMSG_PORT"] = str(port)
+    env["MEDUSA_DB"] = str(db)
+    env["MEDUSA_PORT"] = str(port)
     proc = subprocess.Popen(
         [sys.executable, "run_server.py"],
         cwd=str(ROOT),
@@ -93,14 +94,18 @@ def test_end_to_end(tmp_path: Path):
         stderr=subprocess.DEVNULL,
     )
     listeners: list[WebSocketListener] = []
+    previous_home = os.environ.get("MEDUSA_HOME")
+    os.environ["MEDUSA_HOME"] = str(tmp_path / "home")
     alice = bob = None
     try:
         _wait_server(base)
 
         alice = register_account(base, "clave-alicia-123", tmp_path / "alice.vault.json")
         bob = register_account(base, "clave-bruno-123", tmp_path / "bob.vault.json")
+        alice.set_receipts(False, False)
+        bob.set_receipts(False, False)
         assert alice.self_fingerprint() != bob.self_fingerprint()
-        assert len(alice.user_id) == 9 and alice.user_id.isdigit()
+        assert len(alice.user_id) == 10 and alice.user_id.isdigit()
         assert alice.user_id != bob.user_id
         alice.add_contact(bob.user_id)
         bob.add_contact(alice.user_id)
@@ -108,7 +113,7 @@ def test_end_to_end(tmp_path: Path):
 
         # Un ID inexistente no se puede agregar.
         try:
-            alice.add_contact("000000000")
+            alice.add_contact("0000000000")
         except Exception:
             pass
         else:
@@ -171,11 +176,89 @@ def test_end_to_end(tmp_path: Path):
             m["text"] == "mensaje efímero" for m in alice.messages(bob.user_id)
         )
 
+        # Adjuntos cifrados: una imagen viaja E2E y se guarda ya descifrada.
+        foto = tmp_path / "foto.png"
+        foto_bytes = b"\x89PNG\r\n\x1a\n" + os.urandom(2048)
+        foto.write_bytes(foto_bytes)
+        alice.send_message(
+            bob.user_id,
+            "mirá esta foto",
+            {
+                "path": str(foto),
+                "kind": "image",
+                "name": "foto.png",
+                "mime": "image/png",
+            },
+        )
+        item5 = _wait_message(bob_q)
+        decrypted5 = bob.receive_message(item5)
+        assert decrypted5 is not None
+        assert decrypted5["kind"] == "image"
+        saved = Path(decrypted5["media"]["path"])
+        assert saved.read_bytes() == foto_bytes
+        assert saved.stat().st_mode & 0o777 == 0o600
+
+        # La foto de perfil viaja cifrada y el contacto la guarda.
+        alice.set_avatar(
+            str(tmp_path / "foto.png"),
+            base64.b64encode(b"miniatura-avatar").decode(),
+        )
+        alice.send_message(bob.user_id, "mi nueva foto")
+        item7 = _wait_message(bob_q)
+        decrypted7 = bob.receive_message(item7)
+        assert decrypted7 is not None
+        assert Path(bob.peer_avatar(alice.user_id)).read_bytes() == b"miniatura-avatar"
+
+        # Confirmaciones de entrega (✓) y lectura (✓✓).
+        bob.set_receipts(True, True)
+        alice.set_receipts(True, True)
+        alice.send_message(bob.user_id, "¿llegó este?")
+        item6 = _wait_message(bob_q)
+        decrypted6 = bob.receive_message(item6)
+        assert decrypted6 is not None
+        receipt = alice.receive_message(_wait_message(alice_q))
+        assert receipt is not None and receipt.get("receipt") is True
+        assert receipt["read"] is False
+        sent6 = next(
+            m for m in alice.messages(bob.user_id) if m["text"] == "¿llegó este?"
+        )
+        assert sent6.get("delivered") is True
+        bob.mark_read(alice.user_id)
+        read_marker = alice.receive_message(_wait_message(alice_q))
+        assert read_marker is not None and read_marker["read"] is True
+        sent6 = next(
+            m for m in alice.messages(bob.user_id) if m["text"] == "¿llegó este?"
+        )
+        assert sent6.get("read") is True
+
         # El servidor no debe contener el texto plano en ningún lado.
         blob = db.read_bytes()
         assert b"esto es secreto" not in blob
         assert b"todo cifrado" not in blob
         assert b"mensaje ef" not in blob
+        assert foto_bytes not in blob
+        assert base64.b64encode(foto_bytes) not in blob
+
+        # Sin servidor accesible se abre la bóveda local en modo solo lectura.
+        vault_copy = tmp_path / "alice-copy.vault.json"
+        vault_copy.write_bytes((tmp_path / "alice.vault.json").read_bytes())
+        offline = login_account(
+            f"http://127.0.0.1:{_free_port()}",
+            alice.user_id,
+            "clave-alicia-123",
+            vault_copy,
+        )
+        try:
+            assert offline.offline is True
+            assert offline.messages(bob.user_id)  # el historial local está disponible
+            try:
+                offline.send_message(bob.user_id, "no debería salir")
+            except Exception:
+                pass
+            else:
+                raise AssertionError("se permitió enviar sin conexión")
+        finally:
+            offline.close()
 
         # El servidor rechaza sobres con remitente falsificado.
         try:
@@ -197,6 +280,10 @@ def test_end_to_end(tmp_path: Path):
             proc.wait(timeout=10)
         except subprocess.TimeoutExpired:
             proc.kill()
+        if previous_home is None:
+            os.environ.pop("MEDUSA_HOME", None)
+        else:
+            os.environ["MEDUSA_HOME"] = previous_home
 
 
 if __name__ == "__main__":

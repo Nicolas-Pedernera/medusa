@@ -9,6 +9,8 @@ from cryptography.hazmat.primitives import hashes, hmac
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 # Constantes de dominio: evitan reutilizar material de claves entre propósitos.
+# Identificadores del protocolo y del formato en disco.
+# NO cambiar: las bóvedas y sesiones existentes dejarían de poder abrirse.
 INFO_X3DH = b"SecureMsg-X3DH-v1"
 INFO_RATCHET = b"SecureMsg-Ratchet-RK-v1"
 INFO_VAULT = b"SecureMsg-Vault-v1"

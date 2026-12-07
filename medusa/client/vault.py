@@ -16,11 +16,13 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
 from ..crypto.utils import b64d, b64e
+from .config import config_dir
 
 VAULT_VERSION = 1
 KDF_N = 2**14
 KDF_R = 8
 KDF_P = 1
+# Formato de bóveda v1 (heredado): no cambiar o las bóvedas existentes no abren.
 AAD = b"SecureMsg-Vault-v1"
 
 
@@ -29,8 +31,7 @@ class VaultError(Exception):
 
 
 def default_vault_path(user_id: str) -> Path:
-    base = Path(os.environ.get("SECUREMSG_HOME", Path.home() / ".securemsg"))
-    return base / "vaults" / f"{user_id}.vault.json"
+    return config_dir() / "vaults" / f"{user_id}.vault.json"
 
 
 def _derive_key(password: str, salt: bytes, n: int = KDF_N, r: int = KDF_R, p: int = KDF_P) -> bytes:

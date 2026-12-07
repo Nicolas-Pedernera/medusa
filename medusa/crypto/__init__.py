@@ -1,4 +1,4 @@
-"""Núcleo criptográfico de SecureMsg."""
+"""Núcleo criptográfico de Medusa."""
 
 from .identity import (
     IdentityKeys,
