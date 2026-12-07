@@ -2880,7 +2880,10 @@ class AppController:
         try:
             from ..server.embed import ensure_embedded_server
 
-            ensure_embedded_server(server_url())
+            resolved = ensure_embedded_server(server_url())
+            # Si apareció otro Medusa en la red local, usamos su servidor.
+            if resolved and resolved != server_url() and not os.environ.get("MEDUSA_SERVER"):
+                os.environ["MEDUSA_SERVER"] = resolved
         except Exception:  # noqa: BLE001 - sin servidor: modo solo lectura
             pass
 
