@@ -1,0 +1,85 @@
+name: Empaquetado
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            name: linux-x86_64
+          - os: windows-latest
+            name: windows-x86_64
+          - os: macos-14
+            name: macos-arm64
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install . pyinstaller
+
+      - name: Construir con PyInstaller
+        run: python -m PyInstaller packaging/Medusa.spec --noconfirm
+
+      - name: Empaquetar (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p release
+          cp -R dist/Medusa release/
+          cp packaging/linux/install.sh packaging/icons/medusa.png release/
+          chmod +x release/install.sh
+          tar -C release -czf Medusa-linux-x86_64.tar.gz .
+
+      - name: Empaquetar (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Compress-Archive -Path dist/Medusa -DestinationPath Medusa-windows-x86_64.zip
+
+      - name: Empaquetar (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil create -volname Medusa -srcfolder dist/Medusa.app \
+            -ov -format UDZO Medusa-macos-arm64.dmg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Medusa-${{ matrix.name }}
+          if-no-files-found: error
+          path: |
+            Medusa-linux-x86_64.tar.gz
+            Medusa-windows-x86_64.zip
+            Medusa-macos-arm64.dmg
+
+  release:
+    name: Publicar
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          generate_release_notes: true
