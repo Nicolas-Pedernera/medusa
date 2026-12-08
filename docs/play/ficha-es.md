@@ -27,6 +27,8 @@ protegidas con tu contraseña.
 **Todo lo que necesitás para hablar tranquilo**
 • Mensajes de texto, imágenes, videos y notas de voz, todo cifrado.
 • Llamadas de voz y video.
+• Funciona sin internet: el servidor puede correr en tu equipo o en tu red
+  local, así que dos personas en la misma red pueden chatear sin conexión.
 • Confirmaciones de entrega y lectura (se pueden desactivar).
 • Autodestrucción de mensajes: de 5 segundos a 7 días.
 • Apodos cifrados: cambiá cómo te ven tus contactos sin cambiar tu ID.

@@ -3,35 +3,44 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Medusa: mensajería privada con cifrado de extremo a extremo. Sin anuncios, sin rastreo, sin datos personales.">
+<meta name="description" content="Medusa: mensajería privada con cifrado de extremo a extremo (X3DH + Double Ratchet). Sin anuncios, sin rastreo y funciona sin internet en red local.">
 <meta name="theme-color" content="#0b0b12">
-<title>Medusa · Mensajería privada</title>
+<title>Medusa · Mensajería privada con cifrado E2EE</title>
+<meta property="og:type" content="website">
+<meta property="og:title" content="Medusa · Mensajería privada">
+<meta property="og:description" content="Cifrado de extremo a extremo, sin anuncios ni rastreo. Funciona sin internet en red local.">
+<meta property="og:image" content="https://medusa-nicolas-pedernera.vercel.app/assets/banner.png">
+<meta property="og:url" content="https://medusa-nicolas-pedernera.vercel.app/">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/logo.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<header class="top">
-  <a class="brand" href="/">
+<header class="nav">
+  <a class="brand" href="#inicio">
     <img src="assets/logo.png" alt="">
     <span>Medusa</span>
   </a>
   <nav>
     <a href="#funciones">Funciones</a>
+    <a href="#escritorio">Escritorio</a>
+    <a href="#android">Android</a>
     <a href="#descargas">Descargas</a>
-    <a href="#precio">Precio</a>
     <a class="ghost" href="https://github.com/Nicolas-Pedernera/medusa">GitHub</a>
   </nav>
 </header>
 
 <main>
 
-<section class="hero">
+<section id="inicio" class="hero">
+  <div class="hero-glow"></div>
+  <p class="eyebrow">Mensajería privada · E2EE</p>
   <img class="hero-logo" src="assets/logo.png" alt="Logo de Medusa">
-  <h1>Mensajería privada,<br><span>de verdad.</span></h1>
+  <h1>Hablar sin que<br><span>nadie escuche.</span></h1>
   <p class="lead">
     Cifrado de extremo a extremo con X3DH y Double Ratchet. El servidor solo
-    reenvía texto cifrado: no puede leer tus mensajes.
+    reenvía texto cifrado: no puede leer tus mensajes. Ni nosotros.
   </p>
   <div class="cta">
     <a class="btn primary" href="#descargas">Descargar</a>
@@ -41,22 +50,20 @@
     <li>Sin anuncios</li>
     <li>Sin rastreo</li>
     <li>Sin nombre ni teléfono</li>
-    <li>Sin publicidad</li>
+    <li class="accent">Funciona sin internet</li>
   </ul>
 </section>
 
-<section class="shots">
-  <figure>
-    <img src="assets/chat.png" alt="Conversación en Medusa">
-    <figcaption>Chat cifrado de extremo a extremo</figcaption>
-  </figure>
-  <figure>
-    <img src="assets/chats.png" alt="Lista de chats en Medusa">
-    <figcaption>Contactos por ID, sin directorio público</figcaption>
-  </figure>
+<section class="banner">
+  <img src="assets/neon.jpg" alt="Arte neón de Medusa">
+  <div class="banner-text">
+    <h2>Privacidad de verdad, no una promesa.</h2>
+    <p>El servidor nunca ve tus claves privadas ni el contenido de tus chats.</p>
+  </div>
 </section>
 
 <section id="funciones" class="features">
+  <p class="eyebrow">Funciones</p>
   <h2>Privacidad por diseño</h2>
   <div class="grid">
     <article>
@@ -65,7 +72,7 @@
     </article>
     <article>
       <h3>🆔 Identidad sin datos</h3>
-      <p>Tu cuenta es un ID numérico aleatorio de 10 dígitos. Sin email, sin teléfono, sin agenda.</p>
+      <p>Tu cuenta es un ID numérico aleatorio de 10 dígitos. Sin email, sin teléfono, sin acceso a tus contactos.</p>
     </article>
     <article>
       <h3>🙈 Servidor ciego</h3>
@@ -76,48 +83,95 @@
       <p>Claves, sesiones e historial viven cifrados en tu dispositivo con scrypt + AES-256-GCM.</p>
     </article>
     <article>
-      <h3>👻 Modo invisible</h3>
-      <p>Ocultá tu estado en línea, desactivá confirmaciones y elegí qué se autodestruye y cuándo.</p>
+      <h3>👻 Control total</h3>
+      <p>Modo invisible, confirmaciones desactivables, autodestrucción de 5 segundos a 7 días y apodos cifrados.</p>
     </article>
     <article>
-      <h3>📱 Escritorio y Android</h3>
-      <p>Mismo protocolo y mismo servidor: Linux, Windows, macOS y Android.</p>
+      <h3>📵 Funciona sin internet</h3>
+      <p>El servidor puede correr en tu equipo o en tu red local: dos personas pueden chatear sin conexión a internet.</p>
     </article>
   </div>
 </section>
 
-<section class="how">
-  <h2>El servidor no puede leerte</h2>
-  <ol>
-    <li><strong>Tus mensajes se cifran en tu dispositivo</strong> con una clave que solo vos y tu contacto conocen.</li>
-    <li><strong>El servidor solo reparte sobres cifrados</strong> y guarda la cola si el destinatario está desconectado.</li>
-    <li><strong>Ni el operador ni la red pueden descifrar</strong>: si alteran un solo byte, el mensaje falla.</li>
-  </ol>
+<section id="escritorio" class="showcase">
+  <p class="eyebrow">Escritorio</p>
+  <h2>Tu chat, en pantalla grande</h2>
+  <p class="muted">Linux, Windows y macOS · PySide6</p>
+  <div class="window">
+    <div class="bar"><i></i><i></i><i></i><span>Medusa</span></div>
+    <img src="assets/desktop-chat.png" alt="Conversación de Medusa en escritorio">
+  </div>
+  <div class="thumbs">
+    <div class="window small">
+      <div class="bar"><i></i><i></i><i></i></div>
+      <img src="assets/desktop-login.png" alt="Pantalla de acceso de Medusa">
+    </div>
+    <div class="window small">
+      <div class="bar"><i></i><i></i><i></i></div>
+      <img src="assets/desktop-settings.png" alt="Ajustes de Medusa">
+    </div>
+  </div>
+</section>
+
+<section id="android" class="showcase android">
+  <p class="eyebrow">Android</p>
+  <h2>La misma privacidad en el bolsillo</h2>
+  <p class="muted">Kotlin + Jetpack Compose · PIN o huella · llamadas WebRTC</p>
+  <div class="phones">
+    <figure class="phone"><img src="assets/phone-chat.png" alt="Chat en Android"></figure>
+    <figure class="phone"><img src="assets/phone-settings.png" alt="Ajustes en Android"></figure>
+    <figure class="phone"><img src="assets/phone-lock.png" alt="Bloqueo en Android"></figure>
+  </div>
+</section>
+
+<section id="sin-internet" class="offline">
+  <div class="offline-text">
+    <p class="eyebrow">Sin internet</p>
+    <h2>Anda aunque no haya internet.</h2>
+    <p>
+      El servidor de Medusa puede correr en tu propio equipo o en la red local.
+      Si estás en la misma red que la otra persona, podés chatear aunque se caiga
+      el proveedor, estés en un avión sin wifi o en un lugar sin señal.
+    </p>
+    <ul class="checks">
+      <li>Servidor local en tu equipo o en la LAN.</li>
+      <li>Sin servidor disponible: la app abre tu bóveda en modo solo lectura.</li>
+      <li>Los mensajes siguen cifrados de extremo a extremo.</li>
+    </ul>
+  </div>
+  <div class="diagram" aria-label="Diagrama de red local">
+    <div class="node">💻<br>Tu equipo</div>
+    <div class="link"><span>LAN</span></div>
+    <div class="node">🧠<br>Servidor local</div>
+    <div class="link"><span>LAN</span></div>
+    <div class="node">📱<br>Otro equipo</div>
+  </div>
 </section>
 
 <section id="descargas" class="downloads">
-  <h2>Descargas</h2>
+  <p class="eyebrow">Descargas</p>
+  <h2>Empezá ahora</h2>
   <p class="muted">Siempre la última versión en
     <a href="https://github.com/Nicolas-Pedernera/medusa/releases">GitHub Releases</a>.
   </p>
   <div class="grid">
     <article>
-      <h3>Linux</h3>
-      <p><code>.deb</code>, <code>tar.gz</code></p>
+      <h3>🐧 Linux</h3>
+      <p><code>.deb</code> · <code>tar.gz</code> · AppImage</p>
       <a class="btn" href="https://github.com/Nicolas-Pedernera/medusa/releases/latest">Descargar</a>
     </article>
     <article>
-      <h3>Windows</h3>
-      <p><code>.zip</code></p>
+      <h3>🪟 Windows</h3>
+      <p><code>.zip</code> portable</p>
       <a class="btn" href="https://github.com/Nicolas-Pedernera/medusa/releases/latest">Descargar</a>
     </article>
     <article>
-      <h3>macOS</h3>
-      <p><code>.dmg</code> (Apple Silicon)</p>
+      <h3>🍎 macOS</h3>
+      <p><code>.dmg</code> · Apple Silicon</p>
       <a class="btn" href="https://github.com/Nicolas-Pedernera/medusa/releases/latest">Descargar</a>
     </article>
     <article>
-      <h3>Android</h3>
+      <h3>🤖 Android</h3>
       <p>Google Play</p>
       <span class="soon">Próximamente</span>
     </article>
@@ -125,10 +179,14 @@
 </section>
 
 <section id="precio" class="pricing">
-  <h2>Precio simple</h2>
-  <p><strong>Pago único, sin suscripción.</strong> La app de escritorio se puede
-  probar gratis desde GitHub Releases mientras el proyecto está en beta.
-  Android se compra en Google Play cuando esté publicado.</p>
+  <p class="eyebrow">Precio</p>
+  <h2>Pago único. Sin suscripción.</h2>
+  <p>
+    La versión de escritorio se puede <strong>probar gratis</strong> desde GitHub
+    Releases mientras el proyecto está en beta. Android se compra una sola vez en
+    Google Play cuando esté publicado, y esa misma cuenta sirve en todos tus
+    dispositivos.
+  </p>
 </section>
 
 </main>

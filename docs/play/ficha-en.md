@@ -27,6 +27,8 @@ device, protected by your password.
 **Everything you need to talk safely**
 • Text, images, videos and voice notes, all encrypted.
 • Voice and video calls.
+• Works without internet: the server can run on your machine or your local
+  network, so two people on the same network can chat even offline.
 • Delivery and read receipts (can be disabled).
 • Self-destructing messages: from 5 seconds to 7 days.
 • Encrypted nicknames: change how contacts see you without changing your ID.
