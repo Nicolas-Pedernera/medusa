@@ -1,0 +1,116 @@
+{
+  "alice_id": "1111111111",
+  "bob_id": "2222222222",
+  "alice_identity": {
+    "dh_priv": "mEbruRiMwbQdSs8OMjtczx4B/YGVcuSKzDdKbe3cAE4=",
+    "dh_pub": "Mm4XiodLy/1REZyjomloCnPzy+kWoBo8aF/7PbrscAo=",
+    "sign_priv": "UeODqzGM3Qs2yPwRM+Bn0VToSbR2KIJGjOlSVxt67PU=",
+    "sign_pub": "vK+rZZ9Z+Wopp7g+Ni0MA/NlgyOMbDE/Omn+YBpF5hQ="
+  },
+  "bob_identity": {
+    "dh_priv": "2EgG34A4cJEJIGl4t2hQlye2LLnXR+g4OPE/cDBtHW0=",
+    "dh_pub": "ieiypn91eFhdvFpv8nf5y8TMNeLEOc4wXlOUdnvx9Bs=",
+    "sign_priv": "VpGTLo+q/AzZHbLODGs8LnF++igruoJHdAbLagpRFfw=",
+    "sign_pub": "tv/F9Y0hgE2K8ftjtVIJ/aryrlPWEvLRxjJCJE7f7p4="
+  },
+  "bob_signed_prekey": {
+    "id": 1,
+    "priv": "4GQ3bx4glPf6uUTQvGr0NgCN1nxbzjyY//WZuCEs2Vc=",
+    "pub": "0n5VdRo3krPF2H+rglsvz+9wVyXpBylE/JkmUQMXMyY=",
+    "sig": "UHOQm9P2GJlelMm/cBsFsaohmEHrth/JbF3EbTsGflsEDNOcXZqA/oRDcgTYWSd59iXg1YHBXsp5A3865XLDCQ=="
+  },
+  "bob_otpk": {
+    "id": 7,
+    "priv": "SDeneIGlmCBQDesPAE6zTdXYOx/el7063B1FI3K1vkI=",
+    "pub": "2WH6TRJuaxNFKpREMtXhd+n3QZynTDr61MPbwQIUfxI="
+  },
+  "envelopes": [
+    {
+      "v": 2,
+      "type": "prekey",
+      "sender": "1111111111",
+      "recipient": "2222222222",
+      "header": {
+        "dh": "XCAbOVG74meHWe8+TLiZmuP5sOWTqnR6E1oRD90B6l0=",
+        "pn": 0,
+        "n": 0
+      },
+      "x3dh": {
+        "ik_dh": "Mm4XiodLy/1REZyjomloCnPzy+kWoBo8aF/7PbrscAo=",
+        "ik_sign": "vK+rZZ9Z+Wopp7g+Ni0MA/NlgyOMbDE/Omn+YBpF5hQ=",
+        "ek": "3XxczOd8t9pnspex9WRIbCePPvJqOSXxrpCoDtcG52s=",
+        "spk_id": 1,
+        "opk_id": 7
+      },
+      "ttl": 60,
+      "nonce": "GrBdzjAOKg07Fj+Z",
+      "ciphertext": "VQZoxYuxg/0WDGDu5Bvz4Lfb8p/SgtGXm76d5c+M"
+    },
+    {
+      "v": 2,
+      "type": "normal",
+      "sender": "1111111111",
+      "recipient": "2222222222",
+      "header": {
+        "dh": "XCAbOVG74meHWe8+TLiZmuP5sOWTqnR6E1oRD90B6l0=",
+        "pn": 0,
+        "n": 1
+      },
+      "x3dh": null,
+      "ttl": null,
+      "nonce": "+kofhH+DpYk0IWvy",
+      "ciphertext": "MUGlGpDgBPKhWf73z1XC7f2MDT/QRQ7a/36Z85gr0Q=="
+    },
+    {
+      "v": 2,
+      "type": "normal",
+      "sender": "1111111111",
+      "recipient": "2222222222",
+      "header": {
+        "dh": "XCAbOVG74meHWe8+TLiZmuP5sOWTqnR6E1oRD90B6l0=",
+        "pn": 0,
+        "n": 2
+      },
+      "x3dh": null,
+      "ttl": null,
+      "nonce": "qOrMBIv92AGl31KP",
+      "ciphertext": "/6o7PVubTbDAWfSZ7mIHHpGOgWXcQTY="
+    }
+  ],
+  "plaintexts": [
+    "primer mensaje",
+    "segundo mensaje",
+    "tercero"
+  ],
+  "ad_hex": [
+    "7b22686561646572223a7b226468223a22584341624f564737346d65485765382b544c695a6d755035734f5754716e523645316f5244393042366c303d222c226e223a302c22706e223a307d2c22726563697069656e74223a2232323232323232323232222c2273656e646572223a2231313131313131313131222c2274746c223a36302c2276223a322c2278336468223a7b22656b223a22335878637a4f64387439706e73706578395752496243655050764a714f5358787270436f447463473532733d222c22696b5f6468223a224d6d3458696f644c792f3152455a796a6f6d6c6f436e507a792b6b576f426f3861462f375062727363416f3d222c22696b5f7369676e223a22764b2b725a5a395a2b576f707037672b4e69304d412f4e6c67794f4d6244452f4f6d6e2b594270463568513d222c226f706b5f6964223a372c2273706b5f6964223a317d7d",
+    "7b22686561646572223a7b226468223a22584341624f564737346d65485765382b544c695a6d755035734f5754716e523645316f5244393042366c303d222c226e223a312c22706e223a307d2c22726563697069656e74223a2232323232323232323232222c2273656e646572223a2231313131313131313131222c2274746c223a6e756c6c2c2276223a322c2278336468223a6e756c6c7d",
+    "7b22686561646572223a7b226468223a22584341624f564737346d65485765382b544c695a6d755035734f5754716e523645316f5244393042366c303d222c226e223a322c22706e223a307d2c22726563697069656e74223a2232323232323232323232222c2273656e646572223a2231313131313131313131222c2274746c223a6e756c6c2c2276223a322c2278336468223a6e756c6c7d"
+  ],
+  "alice_ratchet_after": {
+    "root_key": "QJAy9+/nxzDezRJ86uF/kfNMAB2P/HjV0e4ZaI4m6yA=",
+    "dh_self_priv": "aNb9qgrbkbtYfoeUoazpdo1BDcJqXDhgME98+iohl3M=",
+    "dh_self_pub": "XCAbOVG74meHWe8+TLiZmuP5sOWTqnR6E1oRD90B6l0=",
+    "dh_remote_pub": "0n5VdRo3krPF2H+rglsvz+9wVyXpBylE/JkmUQMXMyY=",
+    "ck_send": "A1DKzxEtiF5emp3dSFl7PQrNQwQVslM3rIvAvLaHL3Y=",
+    "ck_recv": null,
+    "n_send": 3,
+    "n_recv": 0,
+    "pn": 0,
+    "skipped": {}
+  },
+  "bob_ratchet_after": {
+    "root_key": "990/8tE58xbWJkZ3D/7CeDA1XLjqIq0i3HoN3XW5yfY=",
+    "dh_self_priv": "2FF97eqAuWlVp75R+MrpTMXaox88AwkfLY0fNotJ1UA=",
+    "dh_self_pub": "S/dpv0EzMUbeH/SOyyLT7udcfYxdPxVqVha09jm/tVc=",
+    "dh_remote_pub": "XCAbOVG74meHWe8+TLiZmuP5sOWTqnR6E1oRD90B6l0=",
+    "ck_send": "8TwtnqVXxpvisDCdeD+qpwJyE8aahd/1jz6kkMvKjyE=",
+    "ck_recv": "A1DKzxEtiF5emp3dSFl7PQrNQwQVslM3rIvAvLaHL3Y=",
+    "n_send": 0,
+    "n_recv": 3,
+    "pn": 0,
+    "skipped": {}
+  },
+  "kotlin_message": "respuesta desde Kotlin",
+  "kotlin_ttl": 30
+}

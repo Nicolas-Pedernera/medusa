@@ -247,6 +247,7 @@ medusa/
 ├── client/          # API, bóveda local, IDs, gestor de sesiones, UI PySide6
 └── server/          # FastAPI, WebSocket, SQLite
 tests/               # cripto, integración y GUI
+android/             # cliente Android nativo (Kotlin + Compose)
 run_server.py        # arranque del servidor
 run_client.py        # arranque del cliente
 ```
@@ -282,7 +283,8 @@ run_client.py        # arranque del cliente
 
 - [x] TLS/WSS y despliegue con Docker (ver `deploy/`).
 - [x] Autodestrucción, apodos cifrados, temas y fondos personalizados.
-- [ ] Cliente **Android** para Google Play (ver `docs/PRODUCTO.md`).
+- [x] Cliente **Android** nativo: chats, emojis, PIN/huella y llamadas WebRTC (MVP en `android/`, ver `android/README.md`).
+- [ ] Publicación del cliente Android en Google Play (ver `docs/PRODUCTO.md`).
 - [ ] Códigos de invitación / registro cerrado.
 - [ ] Rotación automática de preclaves firmadas.
 - [ ] Verificación de huellas con QR / código de seguridad.
