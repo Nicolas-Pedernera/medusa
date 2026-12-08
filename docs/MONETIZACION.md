@@ -8,10 +8,38 @@ Documento operativo. La estrategia de producto y precios está en
 **Pago único, sin suscripción.** La app Android se vende en Google Play; el
 escritorio se distribuye desde GitHub Releases.
 
+### Licencia por cuenta, no por dispositivo
+
+Lo que se vende es **el acceso a la cuenta y al servicio**, no una copia por
+equipo. Una compra = una cuenta = todas las apps (Android, escritorio y web).
+Comprar por dispositivo castigaría justamente a quien usa multi-dispositivo y
+haría imposible la experiencia web.
+
+- El derecho de uso se ata al **ID de usuario**, no al aparato.
+- Si compraste en Google Play, la web y el escritorio incluidos lo reconocen.
+- Si compraste por checkout web, la app Android también lo reconoce.
+- La cuenta no se comparte entre personas: la licencia es personal.
+
+### Cómo se verifica una compra
+
+1. **Google Play**: la app manda el recibo (purchase token) al servidor; el
+   servidor lo valida contra la API de Google y registra el derecho en la tabla
+   `entitlements` (user_id, origen, recibo, fecha).
+2. **Checkout web** (Gumroad / Lemon Squeezy / Stripe): un webhook avisa el pago
+   y el servidor registra el derecho para el ID comprador.
+3. Al iniciar sesión, el servidor informa si la cuenta tiene licencia y los
+   clientes habilitan el uso completo.
+4. Sin licencia: **período de prueba** (a definir: 7 días o funciones limitadas).
+
+Esto todavía no está implementado: es la fase de monetización. Antes de cobrar
+hay que decidir si el servidor rechaza cuentas sin licencia (modelo "cuenta de
+privacidad", donde el producto es el servicio) o si la licencia solo desbloquea
+funciones de las apps.
+
 | Canal | Producto | Estado |
 |---|---|---|
 | Google Play | App Android paga | ⏳ cuenta y app sin publicar |
-| Venta directa (web/checkout) | Licencia de escritorio | ⏳ sin implementar |
+| Venta directa (web/checkout) | Licencia de escritorio + web | ⏳ sin implementar |
 | Donaciones | Apoyo al proyecto | ⏳ sin cuenta configurada |
 
 Precio base sugerido: **USD 4,99** (ajustable por región; ver `PRODUCTO.md`).
