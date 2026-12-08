@@ -1,4 +1,4 @@
-# 🔒 Medusa
+![Medusa](docs/assets/branding/banner.png)
 
 Mensajería de escritorio **privada** con **cifrado extremo a extremo (E2EE)** real,
 pensada como producto de privacidad. Se entra con **ID + contraseña**, sin exponer
@@ -33,6 +33,14 @@ que Signal: **X3DH + Double Ratchet**.
 - 🎨 **Apariencia**: temas Oscuro / Claro / Clásico y fondo de chat con una imagen tuya.
 - ⚙️ **Ajustes integrados**: perfil, chats y apariencia en una sola pantalla.
 - 🧪 **Tests**: cripto, integración real cliente↔servidor y smoke test de GUI.
+
+---
+
+## Capturas
+
+| Acceso | Chat | Ajustes |
+|---|---|---|
+| ![Acceso](docs/assets/screenshots/login.png) | ![Chat](docs/assets/screenshots/chat.png) | ![Ajustes](docs/assets/screenshots/ajustes.png) |
 
 ---
 
