@@ -17,7 +17,7 @@ los USD 25 los hace el titular.
 | Data safety | ✅ respuestas en `data-safety.md` |
 | Clasificación de contenido | ✅ respuestas en `content-rating.md` |
 | Firma de release (upload key) | ⏳ `signing.md` |
-| Política de privacidad pública | ⏳ publicar `docs/legal/privacy.md` (GitHub Pages) |
+| Política de privacidad pública | ✅ https://nicolas-pedernera.github.io/medusa/legal/privacy.html |
 | Eliminación de cuenta desde la app | ❌ **pendiente (bloqueante para Play)** |
 | Email de soporte real | ⏳ reemplazar el de placeholder |
 | Cuenta de prueba para revisión | ⏳ crear al subir la app |

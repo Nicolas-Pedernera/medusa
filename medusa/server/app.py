@@ -22,7 +22,6 @@ from fastapi import (
     WebSocket,
     WebSocketDisconnect,
 )
-from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -370,10 +369,7 @@ async def websocket_endpoint(
 
 # --- web pública -----------------------------------------------------------
 # Landing estática en el mismo origen que la API (sin CORS, sin CDNs externos).
+# Se monta al final para no tapar las rutas de la API y del WebSocket.
 WEB_DIR = Path(__file__).with_name("web")
 if WEB_DIR.is_dir():
-    app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
-
-    @app.get("/", include_in_schema=False)
-    def landing() -> FileResponse:
-        return FileResponse(WEB_DIR / "index.html")
+    app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")
