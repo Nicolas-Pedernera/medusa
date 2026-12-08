@@ -25,6 +25,8 @@ server.db-*
 # Build / distribución
 build/
 dist/
+release/
+medusa/client/default_server.txt
 
 # Sistema
 .DS_Store

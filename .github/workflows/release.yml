@@ -36,6 +36,10 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install . pyinstaller
 
+      - name: Servidor público por defecto
+        shell: bash
+        run: cp packaging/default_server.txt medusa/client/default_server.txt
+
       - name: Construir con PyInstaller
         run: python -m PyInstaller packaging/Medusa.spec --noconfirm
 
@@ -45,6 +49,7 @@ jobs:
           mkdir -p release
           cp -R dist/Medusa release/
           cp packaging/linux/install.sh packaging/icons/medusa.png release/
+          cp packaging/default_server.txt release/server_url.txt
           chmod +x release/install.sh
           tar -C release -czf Medusa-linux-x86_64.tar.gz .
 

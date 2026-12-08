@@ -18,6 +18,12 @@ datas = [
     (str(ROOT / "medusa" / "client" / "assets"), "medusa/client/assets"),
 ]
 
+# URL del servidor público incluida en los instaladores. El workflow de release
+# la copia antes de empaquetar; en desarrollo no existe y se usa localhost.
+default_server = ROOT / "medusa" / "client" / "default_server.txt"
+if default_server.exists():
+    datas.append((str(default_server), "medusa/client"))
+
 # Uvicorn arma el servidor embebido con imports dinámicos: hay que declararlos.
 hiddenimports = [
     "uvicorn.logging",
