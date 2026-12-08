@@ -1,0 +1,13 @@
+Package: medusa
+Version: @VERSION@
+Architecture: amd64
+Maintainer: Nicolas Pedernera <Nicolas-Pedernera@users.noreply.github.com>
+Installed-Size: @SIZE@
+Section: net
+Priority: optional
+Depends: libc6, libgl1, libegl1, libxkbcommon0, libfontconfig1, libdbus-1-3, libxcb-cursor0
+Homepage: https://github.com/Nicolas-Pedernera/medusa
+Description: Mensajería privada con cifrado de extremo a extremo
+ Medusa es un cliente de mensajería de escritorio con cifrado
+ de extremo a extremo (X3DH + Double Ratchet). Funciona con
+ un servidor propio o en red local, incluso sin internet.

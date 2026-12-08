@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Medusa
+Comment=Mensajería privada con cifrado de extremo a extremo
+Exec=medusa
+Icon=medusa
+Terminal=false
+Type=Application
+Categories=Network;InstantMessaging;
+StartupWMClass=Medusa

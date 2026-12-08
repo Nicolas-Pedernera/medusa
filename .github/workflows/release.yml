@@ -48,6 +48,22 @@ jobs:
           chmod +x release/install.sh
           tar -C release -czf Medusa-linux-x86_64.tar.gz .
 
+          version=$(python -c "import medusa; print(medusa.__version__)")
+          staging="deb/medusa_${version}_amd64"
+          mkdir -p "$staging/DEBIAN" "$staging/opt" "$staging/usr/bin" \
+                   "$staging/usr/share/applications" \
+                   "$staging/usr/share/icons/hicolor/512x512/apps" \
+                   "$staging/usr/share/doc/medusa"
+          cp -R dist/Medusa "$staging/opt/medusa"
+          cp packaging/linux/medusa "$staging/usr/bin/medusa"
+          cp packaging/linux/medusa.desktop "$staging/usr/share/applications/medusa.desktop"
+          cp packaging/icons/medusa.png "$staging/usr/share/icons/hicolor/512x512/apps/medusa.png"
+          cp LICENSE "$staging/usr/share/doc/medusa/copyright"
+          size=$(du -sk "$staging/opt" | cut -f1)
+          sed -e "s/@VERSION@/${version}/" -e "s/@SIZE@/${size}/" \
+              packaging/linux/control > "$staging/DEBIAN/control"
+          dpkg-deb --build --root-owner-group "$staging" "medusa_${version}_amd64.deb"
+
       - name: Empaquetar (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -65,6 +81,7 @@ jobs:
           if-no-files-found: error
           path: |
             Medusa-linux-x86_64.tar.gz
+            medusa_*_amd64.deb
             Medusa-windows-x86_64.zip
             Medusa-macos-arm64.dmg
 

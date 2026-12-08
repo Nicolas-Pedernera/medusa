@@ -1,0 +1,4 @@
+#!/bin/sh
+# Lanzador del cliente Medusa instalado por .deb.
+# El servidor se puede fijar con MEDUSA_SERVER o en ~/.medusa/config.json.
+exec /opt/medusa/Medusa "$@"
