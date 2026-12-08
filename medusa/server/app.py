@@ -36,7 +36,7 @@ store = Store(DB_PATH)
 _docs_enabled = os.environ.get("MEDUSA_DOCS") == "1"
 app = FastAPI(
     title="Medusa",
-    version="0.2.0",
+    version="0.2.1",
     description="Relay privado de mensajes cifrados extremo a extremo.",
     docs_url="/docs" if _docs_enabled else None,
     redoc_url=None,
