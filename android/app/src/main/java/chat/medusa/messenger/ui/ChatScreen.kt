@@ -6,7 +6,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -343,73 +345,85 @@ private fun MessageBubble(message: StoredMessage, now: Double) {
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start,
     ) {
-        Surface(
-            shape = RoundedCornerShape(
-                topStart = 18.dp,
-                topEnd = 18.dp,
-                bottomStart = if (mine) 18.dp else 4.dp,
-                bottomEnd = if (mine) 4.dp else 18.dp,
-            ),
-            color = if (mine) {
-                MaterialTheme.colorScheme.primaryContainer
+        BoxWithConstraints {
+            // Deja siempre un margen del lado contrario: se distingue de un vistazo
+            // quién envía (derecha, color de marca) y quién recibe (izquierda, neutro).
+            val bubbleColor = if (mine) {
+                MaterialTheme.colorScheme.primary
             } else {
                 MaterialTheme.colorScheme.surfaceVariant
-            },
-            modifier = Modifier.widthIn(max = 320.dp),
-        ) {
-            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                if (message.text.isNotBlank()) {
-                    Text(
-                        text = message.text,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = if (mine) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                    )
-                }
-                Row(
-                    modifier = Modifier.align(Alignment.End),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    message.expiresAt?.let { expiresAt ->
-                        val remaining = (expiresAt - now).toInt().coerceAtLeast(0)
-                        Icon(
-                            Icons.Outlined.Timer,
-                            contentDescription = "Autodestrucción",
-                            modifier = Modifier.size(12.dp),
-                            tint = MaterialTheme.colorScheme.error,
-                        )
-                        Spacer(Modifier.width(2.dp))
+            }
+            val contentColor = if (mine) {
+                MaterialTheme.colorScheme.onPrimary
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            }
+            val metaColor = if (mine) {
+                MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f)
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            }
+            Surface(
+                shape = RoundedCornerShape(
+                    topStart = 18.dp,
+                    topEnd = 18.dp,
+                    bottomStart = if (mine) 18.dp else 4.dp,
+                    bottomEnd = if (mine) 4.dp else 18.dp,
+                ),
+                color = bubbleColor,
+                border = if (mine) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.widthIn(max = maxWidth * 0.82f),
+            ) {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    if (message.text.isNotBlank()) {
                         Text(
-                            text = remainingLabel(remaining),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.error,
+                            text = message.text,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = contentColor,
                         )
-                        Spacer(Modifier.width(6.dp))
                     }
-                    Text(
-                        text = formatTime(message.ts),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (mine) {
-                        Spacer(Modifier.width(4.dp))
-                        Icon(
-                            imageVector = when {
-                                message.read -> Icons.Filled.DoneAll
-                                message.delivered -> Icons.Filled.DoneAll
-                                else -> Icons.Filled.Check
-                            },
-                            contentDescription = when {
-                                message.read -> "Leído"
-                                message.delivered -> "Entregado"
-                                else -> "Enviado"
-                            },
-                            modifier = Modifier.size(14.dp),
-                            tint = if (message.read) Cyan else MaterialTheme.colorScheme.onSurfaceVariant,
+                    Row(
+                        modifier = Modifier.align(Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        message.expiresAt?.let { expiresAt ->
+                            val remaining = (expiresAt - now).toInt().coerceAtLeast(0)
+                            Icon(
+                                Icons.Outlined.Timer,
+                                contentDescription = "Autodestrucción",
+                                modifier = Modifier.size(12.dp),
+                                tint = MaterialTheme.colorScheme.error,
+                            )
+                            Spacer(Modifier.width(2.dp))
+                            Text(
+                                text = remainingLabel(remaining),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        Text(
+                            text = formatTime(message.ts),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = metaColor,
                         )
+                        if (mine) {
+                            Spacer(Modifier.width(4.dp))
+                            Icon(
+                                imageVector = when {
+                                    message.read -> Icons.Filled.DoneAll
+                                    message.delivered -> Icons.Filled.DoneAll
+                                    else -> Icons.Filled.Check
+                                },
+                                contentDescription = when {
+                                    message.read -> "Leído"
+                                    message.delivered -> "Entregado"
+                                    else -> "Enviado"
+                                },
+                                modifier = Modifier.size(14.dp),
+                                tint = if (message.read) Cyan else metaColor,
+                            )
+                        }
                     }
                 }
             }

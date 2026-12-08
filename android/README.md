@@ -17,12 +17,12 @@ Si hace falta, creá `android/local.properties` con `sdk.dir=/ruta/al/Android/Sd
 
 ## Servidor
 
-En builds *debug* la dirección se puede configurar en la pantalla de acceso
-(botón **Servidor**); por defecto `http://10.0.2.2:8000` (el emulador llega así
-al equipo anfitrión). En builds de release no se muestra: la URL de producción
-debe quedar en `app/src/main/res/values/strings.xml`
-(`default_server_url`). El tráfico sin cifrar solo se permite en debug; release
-exige HTTPS.
+La dirección del servidor **nunca se muestra en la interfaz**. Se define en
+`app/src/main/res/values/strings.xml` (`default_server_url`): release usa
+`https://medusa-chat.loca.lt`, y debug la sobreescribe en
+`app/src/debug/res/values/strings.xml` con `http://10.0.2.2:8000` (el emulador
+llega así al equipo anfitrión). El tráfico sin cifrar solo se permite en debug;
+la build de release exige HTTPS.
 
 ## Qué incluye (MVP)
 

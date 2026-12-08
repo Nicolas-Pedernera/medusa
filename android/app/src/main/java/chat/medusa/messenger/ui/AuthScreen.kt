@@ -1,6 +1,5 @@
 package chat.medusa.messenger.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -33,7 +32,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,16 +61,11 @@ private enum class AuthMode { LOGIN, REGISTER }
 @Composable
 fun AuthScreen(repo: MedusaRepository, state: UiState) {
     var mode by rememberSaveable { mutableStateOf(AuthMode.LOGIN) }
-    var serverUrl by rememberSaveable { mutableStateOf(repo.prefs.serverUrl) }
     var userIdField by rememberSaveable { mutableStateOf(repo.prefs.rememberedId) }
     var password by rememberSaveable { mutableStateOf("") }
     var confirm by rememberSaveable { mutableStateOf("") }
-    var showServer by rememberSaveable { mutableStateOf(false) }
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
     var localError by remember { mutableStateOf<String?>(null) }
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val debuggable = (context.applicationInfo.flags and
-        android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
 
     fun submit() {
         localError = null
@@ -87,7 +80,7 @@ fun AuthScreen(repo: MedusaRepository, state: UiState) {
                 localError = "Ingresá tu contraseña."
                 return
             }
-            repo.login(serverUrl, id, password)
+            repo.login(repo.prefs.serverUrl, id, password)
         } else {
             if (password.length < 8) {
                 localError = "La contraseña debe tener al menos 8 caracteres."
@@ -97,7 +90,7 @@ fun AuthScreen(repo: MedusaRepository, state: UiState) {
                 localError = "Las contraseñas no coinciden."
                 return
             }
-            repo.register(serverUrl, password)
+            repo.register(repo.prefs.serverUrl, password)
         }
     }
 
@@ -163,20 +156,6 @@ fun AuthScreen(repo: MedusaRepository, state: UiState) {
                             onClick = { mode = AuthMode.REGISTER; localError = null },
                             label = { Text("Crear cuenta") },
                         )
-                    }
-
-                    if (debuggable) {
-                        AnimatedVisibility(visible = showServer) {
-                            OutlinedTextField(
-                                value = serverUrl,
-                                onValueChange = { serverUrl = it },
-                                label = { Text("Servidor (solo debug)") },
-                                placeholder = { Text("https://tu-servidor") },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
                     }
 
                     if (mode == AuthMode.LOGIN) {
@@ -265,17 +244,6 @@ fun AuthScreen(repo: MedusaRepository, state: UiState) {
                         }
                     }
 
-                    if (debuggable) {
-                        TextButton(
-                            onClick = { showServer = !showServer },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                if (showServer) "Ocultar servidor" else "Servidor",
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                        }
-                    }
                 }
             }
 

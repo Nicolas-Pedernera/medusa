@@ -1,5 +1,6 @@
 package chat.medusa.messenger.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -29,8 +30,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import chat.medusa.messenger.R
 import chat.medusa.messenger.core.MedusaRepository
 import chat.medusa.messenger.core.UiState
 import chat.medusa.messenger.net.ConnectionState
@@ -55,20 +58,28 @@ fun MainScreen(repo: MedusaRepository, state: UiState, lock: AppLock) {
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
-                        Text(
-                            text = "Medusa",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Image(
+                            painter = painterResource(R.drawable.logo),
+                            contentDescription = null,
+                            modifier = Modifier.size(36.dp),
                         )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            ConnectionDot(online = state.connection == ConnectionState.ONLINE)
-                            androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp))
+                        androidx.compose.foundation.layout.Spacer(Modifier.width(10.dp))
+                        Column {
                             Text(
-                                text = connectionLabel(state),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                text = "Medusa",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
                             )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                ConnectionDot(online = state.connection == ConnectionState.ONLINE)
+                                androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = connectionLabel(state),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 },

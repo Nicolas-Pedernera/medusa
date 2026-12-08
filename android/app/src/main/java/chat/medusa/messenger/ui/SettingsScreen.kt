@@ -38,7 +38,6 @@ import androidx.biometric.BiometricManager
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -237,19 +236,6 @@ fun SettingsScreen(repo: MedusaRepository, state: UiState, lock: AppLock) {
                     label = { Text(label) },
                 )
             }
-        }
-
-        if ((context.applicationInfo.flags and
-                android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
-        ) {
-            SectionHeader("Servidor (solo debug)")
-            Text(
-                text = repo.prefs.serverUrl,
-                style = MaterialTheme.typography.bodySmall,
-                fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 20.dp),
-            )
         }
 
         SectionHeader("Cuenta")
