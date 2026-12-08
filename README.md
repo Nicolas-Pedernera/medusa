@@ -9,6 +9,8 @@ Sin anuncios, sin rastreo y sin exponer datos del servidor en la interfaz.
 [![Licencia](https://img.shields.io/badge/licencia-propietaria-lightgrey)](LICENSE)
 ![Plataformas](https://img.shields.io/badge/plataformas-Linux%20%7C%20Windows%20%7C%20macOS%20%7C%20Android-blueviolet)
 
+Sitio web: **[medusa-nicolas-pedernera.vercel.app](https://medusa-nicolas-pedernera.vercel.app)**
+
 El servidor **solo reenvía texto cifrado**: no puede leer mensajes, no guarda
 claves privadas y no tiene forma de descifrar el historial. Implementa el mismo
 esquema base que Signal: **X3DH + Double Ratchet**.

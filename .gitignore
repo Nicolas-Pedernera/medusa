@@ -31,3 +31,6 @@ medusa/client/default_server.txt
 # Sistema
 .DS_Store
 Thumbs.db
+
+# Vercel
+.vercel/
