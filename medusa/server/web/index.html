@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Medusa: mensajería privada con cifrado de extremo a extremo. Sin anuncios, sin rastreo, sin datos personales.">
+<meta name="theme-color" content="#0b0b12">
+<title>Medusa · Mensajería privada</title>
+<link rel="icon" href="/static/assets/logo.png">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="/">
+    <img src="/static/assets/logo.png" alt="">
+    <span>Medusa</span>
+  </a>
+  <nav>
+    <a href="#funciones">Funciones</a>
+    <a href="#descargas">Descargas</a>
+    <a href="#precio">Precio</a>
+    <a class="ghost" href="https://github.com/Nicolas-Pedernera/medusa">GitHub</a>
+  </nav>
+</header>
+
+<main>
+
+<section class="hero">
+  <img class="hero-logo" src="/static/assets/logo.png" alt="Logo de Medusa">
+  <h1>Mensajería privada,<br><span>de verdad.</span></h1>
+  <p class="lead">
+    Cifrado de extremo a extremo con X3DH y Double Ratchet. El servidor solo
+    reenvía texto cifrado: no puede leer tus mensajes.
+  </p>
+  <div class="cta">
+    <a class="btn primary" href="#descargas">Descargar</a>
+    <a class="btn" href="https://github.com/Nicolas-Pedernera/medusa">Ver el código</a>
+  </div>
+  <ul class="pills">
+    <li>Sin anuncios</li>
+    <li>Sin rastreo</li>
+    <li>Sin nombre ni teléfono</li>
+    <li>Sin publicidad</li>
+  </ul>
+</section>
+
+<section class="shots">
+  <figure>
+    <img src="/static/assets/chat.png" alt="Conversación en Medusa">
+    <figcaption>Chat cifrado de extremo a extremo</figcaption>
+  </figure>
+  <figure>
+    <img src="/static/assets/chats.png" alt="Lista de chats en Medusa">
+    <figcaption>Contactos por ID, sin directorio público</figcaption>
+  </figure>
+</section>
+
+<section id="funciones" class="features">
+  <h2>Privacidad por diseño</h2>
+  <div class="grid">
+    <article>
+      <h3>🔐 Cifrado real</h3>
+      <p>X3DH para el acuerdo de claves y Double Ratchet por mensaje: una clave nueva por mensaje y forward secrecy.</p>
+    </article>
+    <article>
+      <h3>🆔 Identidad sin datos</h3>
+      <p>Tu cuenta es un ID numérico aleatorio de 10 dígitos. Sin email, sin teléfono, sin agenda.</p>
+    </article>
+    <article>
+      <h3>🙈 Servidor ciego</h3>
+      <p>El relay nunca recibe claves privadas ni texto plano. Solo sobres cifrados y metadatos mínimos.</p>
+    </article>
+    <article>
+      <h3>🗝️ Bóveda local</h3>
+      <p>Claves, sesiones e historial viven cifrados en tu dispositivo con scrypt + AES-256-GCM.</p>
+    </article>
+    <article>
+      <h3>👻 Modo invisible</h3>
+      <p>Ocultá tu estado en línea, desactivá confirmaciones y elegí qué se autodestruye y cuándo.</p>
+    </article>
+    <article>
+      <h3>📱 Escritorio y Android</h3>
+      <p>Mismo protocolo y mismo servidor: Linux, Windows, macOS y Android.</p>
+    </article>
+  </div>
+</section>
+
+<section class="how">
+  <h2>El servidor no puede leerte</h2>
+  <ol>
+    <li><strong>Tus mensajes se cifran en tu dispositivo</strong> con una clave que solo vos y tu contacto conocen.</li>
+    <li><strong>El servidor solo reparte sobres cifrados</strong> y guarda la cola si el destinatario está desconectado.</li>
+    <li><strong>Ni el operador ni la red pueden descifrar</strong>: si alteran un solo byte, el mensaje falla.</li>
+  </ol>
+</section>
+
+<section id="descargas" class="downloads">
+  <h2>Descargas</h2>
+  <p class="muted">Siempre la última versión en
+    <a href="https://github.com/Nicolas-Pedernera/medusa/releases">GitHub Releases</a>.
+  </p>
+  <div class="grid">
+    <article>
+      <h3>Linux</h3>
+      <p><code>.deb</code>, <code>tar.gz</code></p>
+      <a class="btn" href="https://github.com/Nicolas-Pedernera/medusa/releases/latest">Descargar</a>
+    </article>
+    <article>
+      <h3>Windows</h3>
+      <p><code>.zip</code></p>
+      <a class="btn" href="https://github.com/Nicolas-Pedernera/medusa/releases/latest">Descargar</a>
+    </article>
+    <article>
+      <h3>macOS</h3>
+      <p><code>.dmg</code> (Apple Silicon)</p>
+      <a class="btn" href="https://github.com/Nicolas-Pedernera/medusa/releases/latest">Descargar</a>
+    </article>
+    <article>
+      <h3>Android</h3>
+      <p>Google Play</p>
+      <span class="soon">Próximamente</span>
+    </article>
+  </div>
+</section>
+
+<section id="precio" class="pricing">
+  <h2>Precio simple</h2>
+  <p><strong>Pago único, sin suscripción.</strong> La app de escritorio se puede
+  probar gratis desde GitHub Releases mientras el proyecto está en beta.
+  Android se compra en Google Play cuando esté publicado.</p>
+</section>
+
+</main>
+
+<footer>
+  <div class="foot-brand">
+    <img src="/static/assets/logo.png" alt="">
+    <span>© 2026 Medusa</span>
+  </div>
+  <nav>
+    <a href="https://github.com/Nicolas-Pedernera/medusa/blob/main/docs/legal/privacy.md">Privacidad</a>
+    <a href="https://github.com/Nicolas-Pedernera/medusa/blob/main/docs/legal/terms.md">Términos</a>
+    <a href="https://github.com/Nicolas-Pedernera/medusa/blob/main/SECURITY.md">Seguridad</a>
+    <a href="https://github.com/Nicolas-Pedernera/medusa">GitHub</a>
+  </nav>
+</footer>
+
+</body>
+</html>

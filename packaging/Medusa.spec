@@ -16,6 +16,7 @@ ICONS = ROOT / "packaging" / "icons"
 
 datas = [
     (str(ROOT / "medusa" / "client" / "assets"), "medusa/client/assets"),
+    (str(ROOT / "medusa" / "server" / "web"), "medusa/server/web"),
 ]
 
 # URL del servidor público incluida en los instaladores. El workflow de release

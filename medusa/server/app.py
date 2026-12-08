@@ -22,6 +22,8 @@ from fastapi import (
     WebSocket,
     WebSocketDisconnect,
 )
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .store import Store, StoreError
@@ -364,3 +366,14 @@ async def websocket_endpoint(
         manager.disconnect(user_id, websocket)
         if not manager.is_online(user_id):
             await _notify_presence(user_id, False)
+
+
+# --- web pública -----------------------------------------------------------
+# Landing estática en el mismo origen que la API (sin CORS, sin CDNs externos).
+WEB_DIR = Path(__file__).with_name("web")
+if WEB_DIR.is_dir():
+    app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+
+    @app.get("/", include_in_schema=False)
+    def landing() -> FileResponse:
+        return FileResponse(WEB_DIR / "index.html")
