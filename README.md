@@ -40,7 +40,7 @@ que Signal: **X3DH + Double Ratchet**.
 
 | Acceso | Chat | Ajustes |
 |---|---|---|
-| ![Acceso](docs/assets/screenshots/login.png) | ![Chat](docs/assets/screenshots/chat.png) | ![Ajustes](docs/assets/screenshots/ajustes.png) |
+| ![Acceso](docs/assets/screenshots/medusa-acceso.png) | ![Chat](docs/assets/screenshots/medusa-conversacion.png) | ![Ajustes](docs/assets/screenshots/medusa-ajustes.png) |
 
 ---
 

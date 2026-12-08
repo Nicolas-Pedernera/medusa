@@ -93,7 +93,7 @@ def main() -> None:
         login.resize(430, 640)
         login.show()
         app.processEvents()
-        login.grab().save(str(OUT / "login.png"))
+        login.grab().save(str(OUT / "medusa-acceso.png"))
         login.close()
 
         # Chat principal (la ventana escucha el WebSocket).
@@ -107,11 +107,11 @@ def main() -> None:
 
         # Conversación de ejemplo.
         conversation = [
-            (bob, "Hola Alicia, ¿cómo vamos con el proyecto?"),
-            (alice, "Todo listo: el servidor ya está público 🎉"),
-            (bob, "¡Genial! ¿Y funciona sin internet?"),
-            (alice, "Sí: cuando no hay internet, la app levanta su propio servidor y los demás equipos de la misma red se conectan solos, sin configurar nada. Los mensajes viajan cifrados de punta a punta."),
-            (bob, "Perfecto, la pruebo y te digo 🙌"),
+            (bob, "¿Ya probaste la nueva versión?"),
+            (alice, "Sí, la instalé ayer. Ahora se conecta sola, no hay que configurar ningún servidor."),
+            (bob, "¿Y los mensajes siguen cifrados?"),
+            (alice, "De punta a punta: el servidor solo reenvía texto cifrado, no puede leer nada."),
+            (bob, "Genial, se la paso a mis contactos 🚀"),
         ]
         for sender, text in conversation:
             app.processEvents()
@@ -133,14 +133,14 @@ def main() -> None:
 
         bar = window.chat_scroll.verticalScrollBar()
         print("scroll máximo:", bar.maximum(), "| valor:", bar.value())
-        window.grab().save(str(OUT / "chat.png"))
+        window.grab().save(str(OUT / "medusa-conversacion.png"))
 
         # Ajustes.
         dialog = SettingsDialog(alice, DevicePrefs(), lambda: None)
         dialog.resize(660, 580)
         dialog.show()
         app.processEvents()
-        dialog.grab().save(str(OUT / "ajustes.png"))
+        dialog.grab().save(str(OUT / "medusa-ajustes.png"))
         dialog.close()
         window.close()
         print("capturas guardadas en", OUT)
