@@ -75,15 +75,18 @@ def main() -> None:
     os.environ["MEDUSA_HOME"] = str(tmp / "home")
     app = QApplication.instance() or QApplication([])
     app.setStyleSheet(STYLE)
-    alice = bob = None
+    alice = bob = carla = None
     try:
         wait_server(base)
         alice = register_account(base, "clave-alicia-123", tmp / "a.vault.json")
         bob = register_account(base, "clave-bruno-123", tmp / "b.vault.json")
+        carla = register_account(base, "clave-carla-123", tmp / "c.vault.json")
         alice.set_nickname("Alicia")
         bob.set_nickname("Bruno")
-        alice.add_contact(bob.user_id)
-        bob.add_contact(alice.user_id)
+        carla.set_nickname("Carla")
+        for peer in (bob, carla):
+            alice.add_contact(peer.user_id)
+            peer.add_contact(alice.user_id)
 
         # Login.
         login = LoginWindow(lambda m: None, DevicePrefs())
@@ -95,9 +98,11 @@ def main() -> None:
 
         # Chat principal (la ventana escucha el WebSocket).
         window = MainWindow(alice)
+        window.resize(1220, 780)
         window.show()
         app.processEvents()
         window._select_peer(bob.user_id)
+        window._on_presence({"user": bob.user_id, "online": True})
         app.processEvents()
 
         # Conversación de ejemplo.
@@ -106,6 +111,9 @@ def main() -> None:
             (alice, "Todo listo: el servidor ya está público 🎉"),
             (bob, "¡Genial! ¿Y funciona sin internet?"),
             (alice, "Sí: cuando no hay internet, la app levanta su propio servidor y los demás equipos de la misma red se conectan solos, sin configurar nada. Los mensajes viajan cifrados de punta a punta."),
+            (bob, "¿Y desde otro país?"),
+            (alice, "También. El servidor de la comunidad está en línea y cualquiera se conecta solo al instalar la app."),
+            (bob, "Perfecto, la pruebo y te digo 🙌"),
         ]
         for sender, text in conversation:
             app.processEvents()
@@ -119,12 +127,17 @@ def main() -> None:
                 pump(app, lambda: window.chat_layout.count() > before)
             app.processEvents()
 
+        # Carla escribe mientras Alicia está en el chat de Bruno: badge sin leer.
+        window._on_presence({"user": carla.user_id, "online": True})
+        carla.send_message(alice.user_id, "Alicia, ¿me pasás el instalador?")
+        pump(app, lambda: window.unread.get(carla.user_id) == 1)
         app.processEvents()
+
         window.grab().save(str(OUT / "chat.png"))
 
         # Ajustes.
         dialog = SettingsDialog(alice, DevicePrefs(), lambda: None)
-        dialog.resize(640, 560)
+        dialog.resize(660, 580)
         dialog.show()
         app.processEvents()
         dialog.grab().save(str(OUT / "ajustes.png"))
@@ -132,7 +145,7 @@ def main() -> None:
         window.close()
         print("capturas guardadas en", OUT)
     finally:
-        for manager in (alice, bob):
+        for manager in (alice, bob, carla):
             if manager:
                 manager.close()
         proc.terminate()
