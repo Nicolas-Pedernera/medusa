@@ -2367,8 +2367,13 @@ class MainWindow(QMainWindow):
 
         bubble = QFrame()
         bubble.setObjectName("bubbleMine" if mine else "bubbleOther")
-        bubble.setMaximumWidth(560)
-        bubble.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred)
+        text_content = message.get("text", "")
+        # Los mensajes largos ocupan todo el ancho: el texto no se corta a la mitad.
+        wide = len(text_content) > 60
+        bubble.setSizePolicy(
+            QSizePolicy.Policy.Expanding if wide else QSizePolicy.Policy.Maximum,
+            QSizePolicy.Policy.Preferred,
+        )
         bl = QVBoxLayout(bubble)
         bl.setContentsMargins(13, 8, 13, 6)
         bl.setSpacing(4)
@@ -2379,7 +2384,6 @@ class MainWindow(QMainWindow):
             if widget is not None:
                 bl.addWidget(widget)
 
-        text_content = message.get("text", "")
         if text_content:
             text = QLabel(text_content)
             text.setWordWrap(True)
@@ -2421,7 +2425,9 @@ class MainWindow(QMainWindow):
             stamp_layout.addWidget(clock)
         bl.addWidget(stamp_row)
 
-        if mine:
+        if wide:
+            hl.addWidget(bubble)
+        elif mine:
             hl.addStretch(1)
             hl.addWidget(bubble)
         else:

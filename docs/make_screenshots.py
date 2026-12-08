@@ -105,7 +105,7 @@ def main() -> None:
             (bob, "Hola Alicia, ¿cómo vamos con el proyecto?"),
             (alice, "Todo listo: el servidor ya está público 🎉"),
             (bob, "¡Genial! ¿Y funciona sin internet?"),
-            (alice, "Sí, en red local se descubre solo, sin configurar nada."),
+            (alice, "Sí: cuando no hay internet, la app levanta su propio servidor y los demás equipos de la misma red se conectan solos, sin configurar nada. Los mensajes viajan cifrados de punta a punta."),
         ]
         for sender, text in conversation:
             app.processEvents()
