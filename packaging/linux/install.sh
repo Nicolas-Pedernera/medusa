@@ -27,5 +27,15 @@ Type=Application
 Categories=Network;InstantMessaging;
 EOF
 
+# Si el paquete trae server_url.txt, fija el servidor por defecto una sola vez.
+if [ -f "$here/server_url.txt" ] && [ ! -f "${HOME}/.medusa/config.json" ]; then
+    mkdir -p "${HOME}/.medusa"
+    url=$(head -n 1 "$here/server_url.txt" | tr -d '[:space:]')
+    if [ -n "$url" ]; then
+        printf '{"server_url": "%s"}\n' "$url" > "${HOME}/.medusa/config.json"
+        echo "Servidor configurado: $url"
+    fi
+fi
+
 echo "Medusa instalada en $dest"
 echo "Podés abrirla desde el menú o ejecutando: medusa"
