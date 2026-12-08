@@ -98,7 +98,7 @@ def main() -> None:
 
         # Chat principal (la ventana escucha el WebSocket).
         window = MainWindow(alice)
-        window.resize(1220, 780)
+        window.resize(1220, 860)
         window.show()
         app.processEvents()
         window._select_peer(bob.user_id)
@@ -111,8 +111,6 @@ def main() -> None:
             (alice, "Todo listo: el servidor ya está público 🎉"),
             (bob, "¡Genial! ¿Y funciona sin internet?"),
             (alice, "Sí: cuando no hay internet, la app levanta su propio servidor y los demás equipos de la misma red se conectan solos, sin configurar nada. Los mensajes viajan cifrados de punta a punta."),
-            (bob, "¿Y desde otro país?"),
-            (alice, "También. El servidor de la comunidad está en línea y cualquiera se conecta solo al instalar la app."),
             (bob, "Perfecto, la pruebo y te digo 🙌"),
         ]
         for sender, text in conversation:
@@ -133,6 +131,8 @@ def main() -> None:
         pump(app, lambda: window.unread.get(carla.user_id) == 1)
         app.processEvents()
 
+        bar = window.chat_scroll.verticalScrollBar()
+        print("scroll máximo:", bar.maximum(), "| valor:", bar.value())
         window.grab().save(str(OUT / "chat.png"))
 
         # Ajustes.

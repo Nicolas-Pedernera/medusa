@@ -2368,11 +2368,9 @@ class MainWindow(QMainWindow):
         bubble = QFrame()
         bubble.setObjectName("bubbleMine" if mine else "bubbleOther")
         text_content = message.get("text", "")
-        # Los mensajes largos ocupan todo el ancho: el texto no se corta a la mitad.
-        wide = len(text_content) > 60
+        # Todas las burbujas ocupan el ancho disponible: el texto no se corta.
         bubble.setSizePolicy(
-            QSizePolicy.Policy.Expanding if wide else QSizePolicy.Policy.Maximum,
-            QSizePolicy.Policy.Preferred,
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
         )
         bl = QVBoxLayout(bubble)
         bl.setContentsMargins(13, 8, 13, 6)
@@ -2425,14 +2423,7 @@ class MainWindow(QMainWindow):
             stamp_layout.addWidget(clock)
         bl.addWidget(stamp_row)
 
-        if wide:
-            hl.addWidget(bubble)
-        elif mine:
-            hl.addStretch(1)
-            hl.addWidget(bubble)
-        else:
-            hl.addWidget(bubble)
-            hl.addStretch(1)
+        hl.addWidget(bubble)
 
         self.chat_layout.insertWidget(self.chat_layout.count() - 1, row)
         QTimer.singleShot(0, self._scroll_bottom)
