@@ -33,6 +33,18 @@ data class StoredMessage(
     val readAcked: Boolean = false,
 )
 
+/** Solicitud de contacto pendiente (enviada o recibida) hasta que se acepte. */
+@Serializable
+data class ContactRequest(
+    val peer: String,
+    val nickname: String = "",
+    val ts: Double = 0.0,
+    /** "in" = la recibimos, "out" = la enviamos. */
+    val direction: String,
+    /** "pending", "accepted" o "rejected". */
+    val status: String = "pending",
+)
+
 @Serializable
 data class Settings(
     val showOnline: Boolean = true,
@@ -59,6 +71,7 @@ data class VaultData(
     var sessions: MutableMap<String, RatchetState> = mutableMapOf(),
     var messages: MutableMap<String, MutableList<StoredMessage>> = mutableMapOf(),
     var contacts: MutableList<String> = mutableListOf(),
+    var requests: MutableList<ContactRequest> = mutableListOf(),
     var seenIds: MutableList<Long> = mutableListOf(),
     var createdAt: Double = 0.0,
     var nickname: String = "",

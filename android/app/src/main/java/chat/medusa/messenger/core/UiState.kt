@@ -1,5 +1,6 @@
 package chat.medusa.messenger.core
 
+import chat.medusa.messenger.data.ContactRequest
 import chat.medusa.messenger.data.Settings
 import chat.medusa.messenger.data.StoredMessage
 import chat.medusa.messenger.net.ConnectionState
@@ -25,6 +26,7 @@ data class UiState(
     val connectionDetail: String = "",
     val offlineMode: Boolean = false,
     val contacts: List<String> = emptyList(),
+    val requests: List<ContactRequest> = emptyList(),
     val chats: List<ChatSummary> = emptyList(),
     val openPeer: String? = null,
     val openMessages: List<StoredMessage> = emptyList(),

@@ -43,6 +43,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -139,6 +140,13 @@ fun ChatScreen(repo: MedusaRepository, state: UiState, peer: String) {
 
     val name = state.displayNames[peer] ?: formatId(peer)
     val online = state.peerOnline[peer] == true
+    val accepted = peer in state.contacts
+    val incomingRequest = state.requests.firstOrNull {
+        it.peer == peer && it.direction == "in" && it.status == "pending"
+    }
+    val outgoingRequest = state.requests.firstOrNull {
+        it.peer == peer && it.direction == "out" && it.status == "pending"
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -192,7 +200,7 @@ fun ChatScreen(repo: MedusaRepository, state: UiState, peer: String) {
             ChatInput(
                 draft = draft,
                 onDraftChange = { draft = it },
-                enabled = !state.offlineMode,
+                enabled = accepted && !state.offlineMode,
                 emojiOpen = emojiOpen,
                 onToggleEmoji = {
                     emojiOpen = !emojiOpen
@@ -221,6 +229,23 @@ fun ChatScreen(repo: MedusaRepository, state: UiState, peer: String) {
                     text = "Sin conexión: los mensajes no se pueden enviar.",
                     color = MaterialTheme.colorScheme.errorContainer,
                 )
+            }
+            if (!accepted) {
+                when {
+                    incomingRequest != null -> RequestBanner(
+                        nickname = incomingRequest.nickname,
+                        onAccept = { repo.acceptRequest(peer) },
+                        onReject = { repo.rejectRequest(peer) },
+                    )
+                    outgoingRequest != null -> Banner(
+                        text = "Solicitud enviada. Esperando que te acepte…",
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                    )
+                    else -> Banner(
+                        text = "Compartí tu ID y esperá a que te acepten para chatear.",
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                    )
+                }
             }
             if (state.settings.autoDestruct) {
                 Banner(
@@ -387,6 +412,35 @@ private fun MessageBubble(message: StoredMessage, now: Double) {
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RequestBanner(nickname: String, onAccept: () -> Unit, onReject: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+        ) {
+            Text(
+                text = if (nickname.isBlank()) {
+                    "Este contacto quiere agregarte."
+                } else {
+                    "$nickname quiere agregarte."
+                },
+                style = MaterialTheme.typography.labelMedium,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(onClick = onReject) {
+                    Text("Rechazar", color = MaterialTheme.colorScheme.error)
+                }
+                TextButton(onClick = onAccept) { Text("Aceptar") }
             }
         }
     }

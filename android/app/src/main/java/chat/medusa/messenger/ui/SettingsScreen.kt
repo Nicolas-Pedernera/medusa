@@ -239,14 +239,18 @@ fun SettingsScreen(repo: MedusaRepository, state: UiState, lock: AppLock) {
             }
         }
 
-        SectionHeader("Servidor")
-        Text(
-            text = repo.prefs.serverUrl,
-            style = MaterialTheme.typography.bodySmall,
-            fontFamily = FontFamily.Monospace,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 20.dp),
-        )
+        if ((context.applicationInfo.flags and
+                android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        ) {
+            SectionHeader("Servidor (solo debug)")
+            Text(
+                text = repo.prefs.serverUrl,
+                style = MaterialTheme.typography.bodySmall,
+                fontFamily = FontFamily.Monospace,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+        }
 
         SectionHeader("Cuenta")
         OutlinedButton(

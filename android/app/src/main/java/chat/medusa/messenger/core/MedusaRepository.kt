@@ -12,6 +12,7 @@ import chat.medusa.messenger.crypto.PreKeyBundle
 import chat.medusa.messenger.crypto.SessionCrypto
 import chat.medusa.messenger.crypto.SessionError
 import chat.medusa.messenger.crypto.SignedPreKey
+import chat.medusa.messenger.data.ContactRequest
 import chat.medusa.messenger.data.PeerRecord
 import chat.medusa.messenger.data.Prefs
 import chat.medusa.messenger.data.StoredMessage
@@ -206,19 +207,20 @@ class MedusaRepository(context: Context) {
         }
     }
 
-    /** Agrega el ID si hace falta y abre la conversación. */
+    /** Abre la conversación; si no es contacto, primero envía la solicitud. */
     fun startChat(input: String) = task {
         mutex.withLock {
             val peer = normalizeUserId(input)
             val v = vault ?: throw MedusaError("bóveda bloqueada")
             if (peer == userId) throw MedusaError("no podés agregarte a vos mismo")
-            if (peer !in v.data.contacts && peer !in v.data.peers) {
+            if (peer !in v.data.contacts && !hasPendingOutgoing(v.data, peer)) {
                 if (offlineMode) throw MedusaError("sin conexión: no se puede verificar el ID")
                 if (!api!!.userExists(token, peer)) {
                     throw MedusaError("ese ID no existe en la plataforma")
                 }
+                sendPayloadLocked(peer, requestPayloadLocked())
+                upsertRequestLocked(peer, "", "out", "pending")
             }
-            if (peer !in v.data.contacts) v.data.contacts.add(peer)
             openPeer = peer
             markReadLocked(peer)
             persistLocked()
@@ -259,19 +261,72 @@ class MedusaRepository(context: Context) {
         }
     }
 
-    fun addContact(input: String) = task {
+    /** Envía una solicitud de contacto; el chat se habilita cuando la acepten. */
+    fun requestContact(input: String) = task {
         mutex.withLock {
             val peer = normalizeUserId(input)
             val v = vault ?: throw MedusaError("bóveda bloqueada")
             if (peer == userId) throw MedusaError("no podés agregarte a vos mismo")
-            if (peer in v.data.contacts) return@withLock
-            if (offlineMode) throw MedusaError("sin conexión: no se puede verificar el ID")
-            if (!api!!.userExists(token, peer)) {
-                throw MedusaError("ese ID no existe en la plataforma")
+            if (peer !in v.data.contacts && !hasPendingOutgoing(v.data, peer)) {
+                if (offlineMode) throw MedusaError("sin conexión: no se puede verificar el ID")
+                if (!api!!.userExists(token, peer)) {
+                    throw MedusaError("ese ID no existe en la plataforma")
+                }
+                sendPayloadLocked(peer, requestPayloadLocked())
+                upsertRequestLocked(peer, "", "out", "pending")
             }
-            v.data.contacts.add(peer)
             persistLocked()
             refresh()
+        }
+    }
+
+    fun acceptRequest(peer: String) = task {
+        mutex.withLock {
+            val v = vault ?: return@withLock
+            if (sessions[peer] != null && !offlineMode) {
+                runCatching {
+                    sendPayloadLocked(peer, buildJsonObject { put("contact_accept", buildJsonObject { }) })
+                }
+            }
+            if (peer !in v.data.contacts) v.data.contacts.add(peer)
+            setRequestStatusLocked(peer, "accepted")
+            persistLocked()
+            refresh()
+        }
+    }
+
+    fun rejectRequest(peer: String) = task {
+        mutex.withLock {
+            if (sessions[peer] != null && !offlineMode) {
+                runCatching {
+                    sendPayloadLocked(peer, buildJsonObject { put("contact_reject", buildJsonObject { }) })
+                }
+            }
+            setRequestStatusLocked(peer, "rejected")
+            persistLocked()
+            refresh()
+        }
+    }
+
+    private fun hasPendingOutgoing(v: VaultData, peer: String): Boolean =
+        v.requests.any { it.peer == peer && it.direction == "out" && it.status == "pending" }
+
+    private fun requestPayloadLocked(): JsonObject = buildJsonObject {
+        put("contact_request", buildJsonObject { put("nick", vault?.data?.nickname ?: "") })
+    }
+
+    private fun upsertRequestLocked(peer: String, nickname: String, direction: String, status: String) {
+        val v = vault ?: return
+        val entry = ContactRequest(peer, nickname.take(32), now(), direction, status)
+        val index = v.data.requests.indexOfFirst { it.peer == peer && it.direction == direction }
+        if (index >= 0) v.data.requests[index] = entry else v.data.requests.add(entry)
+    }
+
+    private fun setRequestStatusLocked(peer: String, status: String) {
+        val v = vault ?: return
+        for (index in v.data.requests.indices) {
+            val item = v.data.requests[index]
+            if (item.peer == peer) v.data.requests[index] = item.copy(status = status)
         }
     }
 
@@ -583,6 +638,43 @@ class MedusaRepository(context: Context) {
             return
         }
 
+        val contactRequest = parsed?.get("contact_request") as? JsonObject
+        if (contactRequest != null) {
+            val nick = contactRequest.stringOrNull("nick")?.trim()?.take(32) ?: ""
+            if (peer in v.data.contacts) {
+                runCatching {
+                    sendPayloadLocked(peer, buildJsonObject { put("contact_accept", buildJsonObject { }) })
+                }
+            } else {
+                upsertRequestLocked(peer, nick, "in", "pending")
+            }
+            if (msgId != null) {
+                v.data.seenIds.add(msgId)
+                trimSeenIds(v.data)
+            }
+            persistLocked()
+            return
+        }
+        if (parsed?.get("contact_accept") != null) {
+            if (peer !in v.data.contacts) v.data.contacts.add(peer)
+            setRequestStatusLocked(peer, "accepted")
+            if (msgId != null) {
+                v.data.seenIds.add(msgId)
+                trimSeenIds(v.data)
+            }
+            persistLocked()
+            return
+        }
+        if (parsed?.get("contact_reject") != null) {
+            setRequestStatusLocked(peer, "rejected")
+            if (msgId != null) {
+                v.data.seenIds.add(msgId)
+                trimSeenIds(v.data)
+            }
+            persistLocked()
+            return
+        }
+
         val callSignal = parsed?.get("call") as? JsonObject
         if (callSignal != null) {
             callManager.onSignal(peer, callSignal)
@@ -616,6 +708,12 @@ class MedusaRepository(context: Context) {
             trimSeenIds(v.data)
         }
         appendMessageLocked(peer, message)
+        // Un mensaje de alguien que no está aceptado equivale a una solicitud.
+        if (peer !in v.data.contacts &&
+            v.data.requests.none { it.peer == peer && it.direction == "in" && it.status == "pending" }
+        ) {
+            upsertRequestLocked(peer, v.data.peerNames[peer] ?: "", "in", "pending")
+        }
         persistLocked()
 
         if (v.data.settings.deliveryReceipts && msgId != null) {
@@ -629,20 +727,13 @@ class MedusaRepository(context: Context) {
 
     // --- envío --------------------------------------------------------------
 
-    private fun sendMessageLocked(peer: String, text: String) {
-        val v = vault ?: throw MedusaError("bóveda bloqueada")
+    /** Cifra y envía un payload cualquiera, creando la sesión si no existe. */
+    private fun sendPayloadLocked(peer: String, payload: JsonObject, ttl: Int? = null): JsonObject {
+        vault ?: throw MedusaError("bóveda bloqueada")
         if (offlineMode) {
             throw MedusaError("sin conexión al servidor: no se puede enviar (modo solo lectura)")
         }
-        val clean = text.trim()
-        if (clean.isEmpty()) throw MedusaError("el mensaje está vacío")
-
-        val payload = buildJsonObject {
-            put("text", clean)
-            put("nick", v.data.nickname)
-        }.toString().toByteArray(Charsets.UTF_8)
-        val ttl = if (v.data.settings.autoDestruct) v.data.settings.autoDestructSeconds else null
-
+        val bytes = payload.toString().toByteArray(Charsets.UTF_8)
         var ratchet = sessions[peer]
         var remaining: Int? = null
         val envelope: JsonObject
@@ -655,15 +746,14 @@ class MedusaRepository(context: Context) {
                 recipient = peer,
                 identity = identity!!,
                 bundle = bundle,
-                plaintext = payload,
+                plaintext = bytes,
                 ttl = ttl,
             )
             envelope = result.envelope
-            ratchet = result.ratchet
-            sessions[peer] = ratchet
+            sessions[peer] = result.ratchet
             remaining = bundleJson.intOrNull("otpk_remaining")
         } else {
-            envelope = SessionCrypto.encryptNext(userId, peer, ratchet, payload, ttl)
+            envelope = SessionCrypto.encryptNext(userId, peer, ratchet, bytes, ttl)
         }
 
         val response = try {
@@ -673,7 +763,28 @@ class MedusaRepository(context: Context) {
             persistLocked()
             throw exc
         }
+        persistLocked()
 
+        if (remaining != null && remaining < OTPK_LOW_WATERMARK) {
+            runCatching { refillIfNeededLocked(remaining) }
+        }
+        return response
+    }
+
+    private fun sendMessageLocked(peer: String, text: String) {
+        val v = vault ?: throw MedusaError("bóveda bloqueada")
+        if (peer !in v.data.contacts) {
+            throw MedusaError("esperá que el contacto acepte tu solicitud")
+        }
+        val clean = text.trim()
+        if (clean.isEmpty()) throw MedusaError("el mensaje está vacío")
+
+        val ttl = if (v.data.settings.autoDestruct) v.data.settings.autoDestructSeconds else null
+        val payload = buildJsonObject {
+            put("text", clean)
+            put("nick", v.data.nickname)
+        }
+        val response = sendPayloadLocked(peer, payload, ttl)
         val msgId = response.getValue("id").jsonPrimitive.content
         val ts = response.getValue("ts").jsonPrimitive.double
         appendMessageLocked(
@@ -688,10 +799,6 @@ class MedusaRepository(context: Context) {
             ),
         )
         persistLocked()
-
-        if (remaining != null && remaining < OTPK_LOW_WATERMARK) {
-            runCatching { refillIfNeededLocked(remaining) }
-        }
     }
 
     private fun sendReceiptLocked(peer: String, ids: List<Long>, read: Boolean) {
@@ -775,7 +882,6 @@ class MedusaRepository(context: Context) {
                 fingerprint = CryptoUtils.fingerprint(identityDh, identitySign),
                 firstSeen = now(),
             )
-            if (peer != userId && peer !in v.data.contacts) v.data.contacts.add(peer)
         }
     }
 
@@ -849,6 +955,7 @@ class MedusaRepository(context: Context) {
             connectionDetail = connectionDetail,
             offlineMode = offlineMode,
             contacts = data.contacts.sorted(),
+            requests = data.requests.toList(),
             chats = chats,
             openPeer = openPeer,
             openMessages = openPeer?.let { data.messages[it]?.toList() } ?: emptyList(),

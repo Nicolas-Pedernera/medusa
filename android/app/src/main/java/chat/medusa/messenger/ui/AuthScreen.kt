@@ -70,6 +70,9 @@ fun AuthScreen(repo: MedusaRepository, state: UiState) {
     var showServer by rememberSaveable { mutableStateOf(false) }
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
     var localError by remember { mutableStateOf<String?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val debuggable = (context.applicationInfo.flags and
+        android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
 
     fun submit() {
         localError = null
@@ -162,16 +165,18 @@ fun AuthScreen(repo: MedusaRepository, state: UiState) {
                         )
                     }
 
-                    AnimatedVisibility(visible = showServer) {
-                        OutlinedTextField(
-                            value = serverUrl,
-                            onValueChange = { serverUrl = it },
-                            label = { Text("Servidor") },
-                            placeholder = { Text("https://tu-servidor") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                    if (debuggable) {
+                        AnimatedVisibility(visible = showServer) {
+                            OutlinedTextField(
+                                value = serverUrl,
+                                onValueChange = { serverUrl = it },
+                                label = { Text("Servidor (solo debug)") },
+                                placeholder = { Text("https://tu-servidor") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
 
                     if (mode == AuthMode.LOGIN) {
@@ -260,14 +265,16 @@ fun AuthScreen(repo: MedusaRepository, state: UiState) {
                         }
                     }
 
-                    TextButton(
-                        onClick = { showServer = !showServer },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            if (showServer) "Ocultar servidor" else "Servidor",
-                            style = MaterialTheme.typography.labelMedium,
-                        )
+                    if (debuggable) {
+                        TextButton(
+                            onClick = { showServer = !showServer },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                if (showServer) "Ocultar servidor" else "Servidor",
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
                     }
                 }
             }

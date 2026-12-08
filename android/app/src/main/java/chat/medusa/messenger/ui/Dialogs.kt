@@ -37,7 +37,8 @@ fun AddContactDialog(startChat: Boolean, repo: MedusaRepository, onDismiss: () -
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Ingresá el ID de tu contacto (10 dígitos).",
+                    "Ingresá el ID de tu contacto (10 dígitos). Le va a llegar " +
+                        "una solicitud que tiene que aceptar.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 OutlinedTextField(
@@ -63,10 +64,10 @@ fun AddContactDialog(startChat: Boolean, repo: MedusaRepository, onDismiss: () -
                     error = exc.message
                     return@TextButton
                 }
-                if (startChat) repo.startChat(value) else repo.addContact(value)
+                if (startChat) repo.startChat(value) else repo.requestContact(value)
                 onDismiss()
             }) {
-                Text(if (startChat) "Abrir chat" else "Agregar")
+                Text(if (startChat) "Enviar solicitud" else "Enviar solicitud")
             }
         },
         dismissButton = {

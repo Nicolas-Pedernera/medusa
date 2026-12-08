@@ -27,7 +27,9 @@ se permite en builds *debug*; la build de release exige HTTPS.
 - Registro e inicio de sesión con ID numérico + contraseña.
 - Bóveda local cifrada (scrypt + AES-256-GCM, mismo formato de contenedor que
   el cliente de escritorio).
-- Contactos por ID, chats 1:1 de texto e historial dentro de la bóveda.
+- Contactos por ID con **solicitud y aceptación**: nadie se agrega sin consentimiento.
+- Chats 1:1 de texto e historial dentro de la bóveda.
+- El servidor no se muestra en la UI de release (solo en builds debug).
 - Recibos de entrega/lectura, presencia, TOFU + huella verificable.
 - Autodestrucción (TTL), apodo, alias local, temas claro/oscuro/sistema.
 - Tu ID siempre visible (banner en Chats y perfil en Ajustes) con copiar.
