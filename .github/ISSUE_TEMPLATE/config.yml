@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Seguridad
+    url: https://github.com/Nicolas-Pedernera/medusa/security/policy
+    about: Reportá vulnerabilidades de forma privada, no en un issue público.
+  - name: Documentación
+    url: https://github.com/Nicolas-Pedernera/medusa#readme
+    about: Guía de instalación, uso y arquitectura.

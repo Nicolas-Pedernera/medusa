@@ -1,0 +1,32 @@
+name: Propuesta de mejora
+description: Una idea para Medusa
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problema
+    attributes:
+      label: ¿Qué problema resuelve?
+      description: Describí la necesidad antes que la solución.
+    validations:
+      required: true
+  - type: textarea
+    id: propuesta
+    attributes:
+      label: Propuesta
+    validations:
+      required: true
+  - type: textarea
+    id: alternativas
+    attributes:
+      label: Alternativas consideradas
+  - type: dropdown
+    id: plataforma
+    attributes:
+      label: ¿Dónde aplica?
+      multiple: true
+      options:
+        - Android
+        - Escritorio (Linux/Windows/macOS)
+        - Servidor
+        - Documentación
+        - Otro

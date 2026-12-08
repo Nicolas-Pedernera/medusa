@@ -1,0 +1,57 @@
+name: Reporte de bug
+description: Algo no funciona como debería
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por reportar. Si es un problema **de seguridad**, no lo publiques
+        acá: seguí las instrucciones de [SECURITY.md](../SECURITY.md).
+  - type: textarea
+    id: que-paso
+    attributes:
+      label: ¿Qué pasó?
+      description: Contanos el comportamiento que viste.
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: ¿Qué esperabas que pase?
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Pasos para reproducirlo
+      placeholder: |
+        1. Abrí la app
+        2. Entré a ...
+        3. Toqué ...
+    validations:
+      required: true
+  - type: dropdown
+    id: plataforma
+    attributes:
+      label: Plataforma
+      multiple: true
+      options:
+        - Android
+        - Linux
+        - Windows
+        - macOS
+        - Servidor
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versión
+      description: La ves en Releases, Ajustes o en el nombre del archivo descargado.
+      placeholder: "0.2.2"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs o capturas
+      description: Pegá el error o arrastrá una imagen. Ocultá datos personales.
+      render: text

@@ -1,0 +1,7 @@
+theme: minima
+title: Medusa
+description: Mensajería privada con cifrado de extremo a extremo
+lang: es
+header_pages:
+  - legal/privacy.md
+  - legal/terms.md

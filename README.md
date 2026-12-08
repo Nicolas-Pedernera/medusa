@@ -1,46 +1,86 @@
 ![Medusa](docs/assets/branding/banner.png)
 
-Mensajería de escritorio **privada** con **cifrado extremo a extremo (E2EE)** real,
-pensada como producto de privacidad. Se entra con **ID + contraseña**, sin exponer
-ningún dato del servidor en la interfaz.
+# Medusa
 
-El servidor **solo reenvía texto cifrado**: no puede leer mensajes, no guarda claves
-privadas y no tiene forma de descifrar el historial. Implementa el mismo esquema base
-que Signal: **X3DH + Double Ratchet**.
+**Mensajería privada con cifrado de extremo a extremo (E2EE) real.**
+Sin anuncios, sin rastreo y sin exponer datos del servidor en la interfaz.
 
-> Proyecto privado en desarrollo. Uso legítimo: privacidad y comunicación segura.
+[![Última versión](https://img.shields.io/github/v/release/Nicolas-Pedernera/medusa)](https://github.com/Nicolas-Pedernera/medusa/releases)
+[![Licencia](https://img.shields.io/badge/licencia-propietaria-lightgrey)](LICENSE)
+![Plataformas](https://img.shields.io/badge/plataformas-Linux%20%7C%20Windows%20%7C%20macOS%20%7C%20Android-blueviolet)
+
+El servidor **solo reenvía texto cifrado**: no puede leer mensajes, no guarda
+claves privadas y no tiene forma de descifrar el historial. Implementa el mismo
+esquema base que Signal: **X3DH + Double Ratchet**.
+
+> Uso legítimo: privacidad y comunicación segura. No está pensada para evadir la ley.
 
 ---
+
+## Descargas
+
+| Plataforma | Archivo | Cómo instalar |
+|---|---|---|
+| **Linux** | `Medusa-linux-x86_64.tar.gz`, `medusa_*_amd64.deb`, AppImage | `tar -xzf ...` y `./install.sh`, o `sudo dpkg -i medusa_*.deb` |
+| **Windows** | `Medusa-windows-x86_64.zip` | Descomprimir y ejecutar `Medusa.exe` |
+| **macOS (Apple Silicon)** | `Medusa-macos-arm64.dmg` | Abrir el DMG y arrastrar Medusa a Aplicaciones |
+| **Android** | Google Play *(próximamente)* / APK en Releases | Instalar el APK o esperar la publicación |
+
+Todas las versiones están en
+**[GitHub Releases](https://github.com/Nicolas-Pedernera/medusa/releases)**.
+
+- Los instaladores incluyen el servidor público por defecto: no hay que
+  configurar nada para empezar.
+- macOS y Windows pueden mostrar un aviso de "desarrollador no verificado"
+  porque todavía no hay certificados de firma comerciales (Apple Developer /
+  Authenticode). Es esperable: la app no está firmada por esas autoridades.
+
+## Precio
+
+Modelo previsto: **pago único, sin suscripción**.
+
+- **Android**: compra en Google Play cuando la app esté publicada.
+- **Escritorio**: descarga y prueba gratis desde GitHub Releases mientras el
+  proyecto está en beta; los enlaces de compra se publican acá cuando estén
+  activos.
+- Los detalles de precio y estrategia están en
+  [`docs/PRODUCTO.md`](docs/PRODUCTO.md) y [`docs/MONETIZACION.md`](docs/MONETIZACION.md).
+
+## Privacidad
+
+- [Política de privacidad](docs/legal/privacy.md)
+- [Términos de uso](docs/legal/terms.md)
+- [Seguridad y reporte de vulnerabilidades](SECURITY.md)
 
 ## Características
 
 - 🆔 **Acceso con ID numérico**: cada cuenta recibe un ID aleatorio de 10 dígitos que se comparte solo con contactos.
 - 🙈 **Sin directorio de usuarios**: no hay listado global; los contactos se agregan a mano por ID.
-- 🖥️ **Plataforma privada**: la dirección del servidor no aparece en la UI (se configura por entorno).
+- 🖥️ **Plataforma privada**: la dirección del servidor no aparece en la UI.
 - 🔐 **E2EE real**: X3DH para el acuerdo de claves y Double Ratchet por mensaje.
 - 🧂 **Forward secrecy**: cada mensaje usa una clave nueva.
 - 📨 **Mensajes fuera de orden**: el Double Ratchet guarda claves saltadas.
-- 🎙️ **Audios, imágenes y videos**: notas de voz grabadas y archivos compartidos, todo cifrado E2E.
+- 🎙️ **Audios, imágenes y videos**: notas de voz y archivos compartidos, todo cifrado E2E.
 - 🛡️ **Protección de pantalla**: bloqueo de capturas donde el sistema lo permite y ocultamiento del chat al perder el foco.
 - 🌐 **Sin internet**: el servidor puede correr en tu equipo o en red local; sin servidor, el cliente abre tu bóveda en modo solo lectura.
 - 👻 **Modo invisible**: podés ocultar tu estado en línea desde Ajustes.
-- ✓✓ **Confirmaciones**: tildes de entrega y lectura, desactivables desde Ajustes.
+- ✓✓ **Confirmaciones**: tildes de entrega y lectura, desactivables.
 - ⚡ **Tiempo real** por WebSocket, con **cola offline** en el servidor.
 - 🗝️ **Bóveda local cifrada**: claves privadas, sesiones e historial protegidos con la contraseña (scrypt + AES-256-GCM).
-- 👤 **TOFU + huellas**: detecta cambios de identidad (posible MITM) y muestra huellas verificables.
-- 🔥 **Autodestrucción**: temporizador configurable (5 segundos a 7 días) por mensaje nuevo.
+- 👤 **TOFU + huellas**: detecta cambios de identidad (posible MITM).
+- 🔥 **Autodestrucción**: temporizador configurable (5 segundos a 7 días).
 - 🏷️ **Apodos cifrados**: cambiá cómo te ven tus contactos sin cambiar tu ID.
-- 🎨 **Apariencia**: temas Oscuro / Claro / Clásico y fondo de chat con una imagen tuya.
-- ⚙️ **Ajustes integrados**: perfil, chats y apariencia en una sola pantalla.
+- 🎨 **Apariencia**: temas Oscuro / Claro / Clásico y fondo de chat personalizado.
+- 📱 **Android nativo** (Kotlin + Compose): chats, emojis, PIN/huella y llamadas WebRTC.
 - 🧪 **Tests**: cripto, integración real cliente↔servidor y smoke test de GUI.
-
----
 
 ## Capturas
 
 | Acceso | Chat | Ajustes |
 |---|---|---|
 | ![Acceso](docs/assets/screenshots/medusa-acceso.png) | ![Chat](docs/assets/screenshots/medusa-conversacion.png) | ![Ajustes](docs/assets/screenshots/medusa-ajustes.png) |
+
+Capturas de Android para Google Play: [`docs/play/capturas/`](docs/play/capturas/).
 
 ---
 
@@ -49,7 +89,7 @@ que Signal: **X3DH + Double Ratchet**.
 ```
 ┌──────────────────┐        solo ciphertext        ┌──────────────────┐
 │  Cliente A       │ ────────────────────────────► │    Servidor      │
-│  PySide6         │                               │  FastAPI + WS    │
+│  PySide6/Android │                               │  FastAPI + WS    │
 │  X3DH + Ratchet  │ ◄──────────────────────────── │  relay + bundles │
 └──────────────────┘                               └──────────────────┘
                                                           ▲
@@ -57,7 +97,6 @@ que Signal: **X3DH + Double Ratchet**.
                                                           ▼
                                                    ┌──────────────────┐
                                                    │  Cliente B       │
-                                                   │  PySide6         │
                                                    └──────────────────┘
 ```
 
@@ -84,8 +123,6 @@ No existe un directorio de usuarios. Para hablar con alguien:
 3. Recién ahí se puede iniciar el chat.
 
 ### 3. Primer mensaje: X3DH
-
-El iniciador descarga el bundle del destinatario y deriva un secreto compartido:
 
 ```
 DH1 = DH(IK_A, SPK_B)
@@ -116,16 +153,14 @@ Si el servidor altera un solo byte, el descifrado falla.
 
 ## Requisitos
 
-- Python **3.11+** (probado en 3.14).
-- Linux, macOS o Windows.
-- Entorno gráfico para el cliente (PySide6).
+- Python **3.11+** (probado en 3.14) para el cliente de escritorio.
+- JDK 17 + Android SDK para compilar el cliente Android.
+- Entorno gráfico (PySide6 en escritorio).
 
----
-
-## Instalación
+## Instalación desde el código
 
 ```bash
-# Cloná el repositorio privado y entrá a la carpeta del proyecto
+git clone https://github.com/Nicolas-Pedernera/medusa.git
 cd medusa
 python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
@@ -155,7 +190,7 @@ medusa-client
 **3) Crear cuenta**
 
 - Elegí una contraseña (mínimo 8 caracteres) y tocá **Crear cuenta nueva**.
-- La app te muestra tu **ID de 10 dígitos** y lo copia al portapapeles. Guardalo.
+- La app te muestra tu **ID de 10 dígitos**. Guardalo.
 - Pasalo a tus contactos para que te agreguen.
 
 **4) Agregar un contacto**
@@ -166,11 +201,8 @@ medusa-client
 
 **5) Personalizar**
 
-- Tocá el engranaje **⚙** para abrir **Ajustes**.
-- **Perfil**: cambiá tu apodo (viaja cifrado; tu ID no cambia) y copiá tu número.
-- **Chats**: activá la autodestrucción y elegí el tiempo (5 s a 7 días).
-- **Apariencia**: tema Oscuro / Claro / Clásico y fondo de chat con una imagen tuya.
-- Clic derecho sobre un contacto: cambiar apodo local, copiar ID o eliminar.
+- Engranaje **⚙ → Ajustes**: apodo, copia de tu número, autodestrucción, tema y fondo.
+- Clic derecho sobre un contacto: apodo local, copiar ID o eliminar.
 
 > La cuenta queda atada a este dispositivo: el ID y la contraseña no alcanzan para
 > abrirla en otro equipo, porque las claves privadas viven en la bóveda local.
@@ -181,21 +213,12 @@ medusa-client
 
 ### Cliente
 
-La dirección del servidor **no se muestra** en la interfaz. Se define así:
+La dirección del servidor **no se muestra** en la interfaz. Precedencia:
 
-```bash
-export MEDUSA_SERVER="https://chat.tudominio.com"
-```
-
-o en `~/.medusa/config.json`:
-
-```json
-{ "server_url": "https://chat.tudominio.com" }
-```
-
-Para una app instalable, el instalador puede incluir
-`medusa/client/default_server.txt` con la URL; el usuario final nunca ve ni
-elige servidor.
+1. `MEDUSA_SERVER` (variable de entorno).
+2. `~/.medusa/config.json` → `{"server_url": "https://..."}`.
+3. `default_server.txt` incluido en el instalador.
+4. `http://127.0.0.1:8000` (desarrollo).
 
 | Variable | Default | Descripción |
 |---|---|---|
@@ -208,21 +231,20 @@ elige servidor.
 |---|---|---|
 | `MEDUSA_HOST` | `127.0.0.1` | Interfaz donde escucha el servidor |
 | `MEDUSA_PORT` | `8000` | Puerto del servidor |
-| `MEDUSA_DB` | `server.db` | Ruta de la base SQLite del servidor |
+| `MEDUSA_DB` | `server.db` | Ruta de la base SQLite |
 | `MEDUSA_DOCS` | `0` | `1` habilita `/docs` (apagado por privacidad) |
 | `MEDUSA_ACCESS_LOG` | `0` | `1` guarda logs de acceso con IPs |
 
-### Despliegue gratuito 24/7
+### Despliegue
 
 Ver **[deploy/README.md](deploy/README.md)** para Oracle Cloud Always Free,
 Docker + Caddy con TLS automático y la alternativa con Cloudflare Tunnel.
 
-### Publicación y precio
+## Empaquetado
 
-Ver **[docs/PRODUCTO.md](docs/PRODUCTO.md)** para el análisis de Google Play,
-precio único y el camino al cliente Android.
-
----
+Ver **[packaging/README.md](packaging/README.md)**. Los instaladores se compilan
+con PyInstaller y se publican automáticamente al empujar un tag `v*`
+([`.github/workflows/release.yml`](.github/workflows/release.yml)).
 
 ## Tests
 
@@ -233,11 +255,11 @@ pytest
 
 | Test | Qué valida |
 |---|---|
-| `tests/test_crypto.py` | X3DH, ida/vuelta, fuera de orden, ciphertext y firma manipulados, serialización |
-| `tests/test_integration.py` | Servidor real + dos clientes + WebSocket + cola offline + que el servidor no guarde texto plano |
+| `tests/test_crypto.py` | X3DH, ida/vuelta, fuera de orden, ciphertext y firma manipulados |
+| `tests/test_integration.py` | Servidor real + dos clientes + WebSocket + cola offline |
 | `tests/test_gui_smoke.py` | Ventana principal: contactos por ID, recepción y envío (offscreen) |
 
----
+Android: `cd android && ./gradlew testDebugUnitTest`.
 
 ## Estructura
 
@@ -248,6 +270,8 @@ medusa/
 └── server/          # FastAPI, WebSocket, SQLite
 tests/               # cripto, integración y GUI
 android/             # cliente Android nativo (Kotlin + Compose)
+packaging/           # PyInstaller + instaladores .deb
+docs/                # producto, legal, capturas y material de Play
 run_server.py        # arranque del servidor
 run_client.py        # arranque del cliente
 ```
@@ -270,12 +294,12 @@ run_client.py        # arranque del cliente
 - **Dispositivo comprometido**: si alguien controla tu equipo y tu contraseña, puede abrir la bóveda.
 - **Múltiples dispositivos**: una cuenta = un dispositivo (no hay sincronización).
 - **Metadatos**: el servidor ve qué IDs hablan y cuándo (aunque no el contenido).
-- **TLS**: para producción hay que publicar el servidor detrás de HTTPS/WSS (Caddy, Nginx, etc.).
+- **TLS**: producción debe ir detrás de HTTPS/WSS.
 - **Rate limiting / abuso**: pendiente para despliegue público.
 - **Recuperación de cuenta**: si se pierde la bóveda o la contraseña, no hay recuperación.
 - **Rotación de SPK**: pendiente.
-- **Autodestrucción**: borra la copia local de ambos lados, pero no puede impedir capturas de pantalla ni que el otro dispositivo esté modificado.
-- **Capturas de pantalla**: en Windows se excluye la ventana de las capturas; en Linux/macOS no existe forma confiable de impedirlas (se mitiga ocultando el contenido al perder el foco).
+- **Autodestrucción**: borra la copia local de ambos lados, pero no puede impedir capturas ni un dispositivo modificado.
+- **Capturas de pantalla**: en Windows se excluye la ventana; en Linux/macOS se mitiga ocultando el contenido al perder el foco.
 
 ---
 
@@ -283,22 +307,24 @@ run_client.py        # arranque del cliente
 
 - [x] TLS/WSS y despliegue con Docker (ver `deploy/`).
 - [x] Autodestrucción, apodos cifrados, temas y fondos personalizados.
-- [x] Cliente **Android** nativo: chats, emojis, PIN/huella y llamadas WebRTC (MVP en `android/`, ver `android/README.md`).
-- [ ] Publicación del cliente Android en Google Play (ver `docs/PRODUCTO.md`).
+- [x] Cliente **Android** nativo: chats, emojis, PIN/huella y llamadas WebRTC.
+- [x] Instaladores de escritorio (Linux/Windows/macOS) y .deb para Linux.
+- [x] Cliente Android con el mismo protocolo y servidor.
+- [ ] Publicación del cliente Android en Google Play (ver `docs/play/`).
+- [ ] Eliminación de cuenta desde la app.
 - [ ] Códigos de invitación / registro cerrado.
 - [ ] Rotación automática de preclaves firmadas.
 - [ ] Verificación de huellas con QR / código de seguridad.
-- [ ] Adjuntos cifrados (imágenes, archivos).
 - [ ] Grupos con sender keys.
 - [ ] Multi-dispositivo.
-- [ ] Empaquetado de instaladores (Windows/macOS/Linux).
-- [ ] Publicación paga con pago único.
+- [ ] Publicación paga con pago único (ver `docs/MONETIZACION.md`).
 
----
+## Contribuir
 
-## Aviso
+Leé **[CONTRIBUTING.md](CONTRIBUTING.md)**. Para problemas de seguridad usá
+**[SECURITY.md](SECURITY.md)**, nunca un issue público.
 
-Medusa es una herramienta de privacidad para comunicación legítima. No está diseñada
-ni debe usarse para evadir la ley, cometer delitos o dañar a terceros.
+## Licencia
 
-© 2026 Medusa. Todos los derechos reservados.
+Software propietario (*source-available*). © 2026 Medusa.
+Ver **[LICENSE](LICENSE)**.
