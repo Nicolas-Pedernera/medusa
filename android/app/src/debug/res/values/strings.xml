@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- En debug se puede cambiar desde la pantalla de acceso; por defecto, el
+         emulador apunta al equipo anfitrión. -->
+    <string name="default_server_url">http://10.0.2.2:8000</string>
+</resources>

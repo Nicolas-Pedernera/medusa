@@ -17,10 +17,12 @@ Si hace falta, creá `android/local.properties` con `sdk.dir=/ruta/al/Android/Sd
 
 ## Servidor
 
-La dirección se configura en la pantalla de acceso (botón **Servidor**). Por
-defecto `http://10.0.2.2:8000` (el emulador llega así al equipo anfitrión). En un
-teléfono real usá la IP de la LAN o tu dominio HTTPS. El tráfico sin cifrar solo
-se permite en builds *debug*; la build de release exige HTTPS.
+En builds *debug* la dirección se puede configurar en la pantalla de acceso
+(botón **Servidor**); por defecto `http://10.0.2.2:8000` (el emulador llega así
+al equipo anfitrión). En builds de release no se muestra: la URL de producción
+debe quedar en `app/src/main/res/values/strings.xml`
+(`default_server_url`). El tráfico sin cifrar solo se permite en debug; release
+exige HTTPS.
 
 ## Qué incluye (MVP)
 

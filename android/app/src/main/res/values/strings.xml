@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Medusa</string>
-    <!-- Servidor por defecto. En el emulador 10.0.2.2 apunta al equipo anfitrión. -->
-    <string name="default_server_url">http://10.0.2.2:8000</string>
+    <!-- Servidor por defecto de release. El subdominio lo mantiene deploy/public-tunnel.sh. -->
+    <string name="default_server_url">https://medusa-chat.loca.lt</string>
 </resources>
