@@ -183,6 +183,10 @@ h1 span {
 
 /* --- downloads / pricing --------------------------------------------------- */
 .downloads .grid { margin-top: 22px; }
+.steps { color: var(--muted); padding-left: 22px; max-width: 720px; }
+.steps li { margin: 10px 0; }
+.steps strong { color: var(--text); }
+.install .muted { max-width: 720px; }
 .pricing p { color: var(--muted); max-width: 760px; font-size: 17px; }
 .pricing strong { color: var(--text); }
 

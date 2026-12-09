@@ -69,10 +69,17 @@ jobs:
               packaging/linux/control > "$staging/DEBIAN/control"
           dpkg-deb --build --root-owner-group "$staging" "medusa_${version}_amd64.deb"
 
+      - name: Instalar Inno Setup
+        if: runner.os == 'Windows'
+        run: choco install innosetup --no-progress -y
+
       - name: Empaquetar (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
-        run: Compress-Archive -Path dist/Medusa -DestinationPath Medusa-windows-x86_64.zip
+        run: |
+          Compress-Archive -Path dist/Medusa -DestinationPath Medusa-windows-x86_64.zip
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging\windows\medusa.iss
+          Move-Item dist\Medusa-windows-x86_64-setup.exe .
 
       - name: Empaquetar (macOS)
         if: runner.os == 'macOS'
@@ -87,7 +94,9 @@ jobs:
           path: |
             Medusa-linux-x86_64.tar.gz
             medusa_*_amd64.deb
+            Medusa-*_x86_64.AppImage
             Medusa-windows-x86_64.zip
+            Medusa-windows-x86_64-setup.exe
             Medusa-macos-arm64.dmg
 
   release:

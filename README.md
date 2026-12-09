@@ -23,10 +23,11 @@ esquema base que Signal: **X3DH + Double Ratchet**.
 
 | Plataforma | Archivo | Cómo instalar |
 |---|---|---|
-| **Linux** | `Medusa-linux-x86_64.tar.gz`, `medusa_*_amd64.deb`, AppImage | `tar -xzf ...` y `./install.sh`, o `sudo dpkg -i medusa_*.deb` |
-| **Windows** | `Medusa-windows-x86_64.zip` | Descomprimir y ejecutar `Medusa.exe` |
-| **macOS (Apple Silicon)** | `Medusa-macos-arm64.dmg` | Abrir el DMG y arrastrar Medusa a Aplicaciones |
-| **Android** | Google Play *(próximamente)* / APK en Releases | Instalar el APK o esperar la publicación |
+| **Linux** (recomendado) | `medusa_*_amd64.deb` | **Doble clic** → Instalar en el centro de aplicaciones |
+| **Linux** (avanzado) | `Medusa-linux-x86_64.tar.gz`, AppImage | `tar -xzf ...` y `./install.sh`; el AppImage requiere FUSE |
+| **Windows** | `Medusa-windows-x86_64-setup.exe` *(próximamente)* | Doble clic al instalador |
+| **macOS (Apple Silicon)** | `Medusa-macos-arm64.dmg` *(próximamente)* | Abrir el DMG y arrastrar Medusa a Aplicaciones |
+| **Android** | Google Play *(próximamente)* / APK | Instalar el APK o esperar la publicación |
 
 Todas las versiones están en
 **[GitHub Releases](https://github.com/Nicolas-Pedernera/medusa/releases)**.
