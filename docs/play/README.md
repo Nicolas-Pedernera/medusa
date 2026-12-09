@@ -54,7 +54,7 @@ los USD 25 los hace el titular.
 - [ ] **Email de soporte real**: hoy `Nicolas-Pedernera@users.noreply.github.com`
       es un placeholder; Play manda correos ahí.
 - [ ] **Servidor estable durante la revisión**: mantener el túnel
-      `https://crave-tidiness-poser.ngrok-free.dev` activo o desplegar en Oracle Cloud.
+      `https://medusa-chat.loca.lt` activo o desplegar en Oracle Cloud.
 - [ ] **Contraseña de prueba**: crear una cuenta de revisión y probar que el
       login funciona desde una instalación limpia.
 - [ ] **Firma**: AAB firmado con la upload key (nunca commitear el keystore).

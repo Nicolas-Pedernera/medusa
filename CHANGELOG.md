@@ -24,7 +24,7 @@ El proyecto usa [versionado semántico](https://semver.org/lang/es/).
 - Android: se quitó la dirección del servidor de la interfaz (Ajustes y acceso).
 - Android: logo de Medusa junto al nombre en la barra superior.
 - Empaquetado: los instaladores de release usan el túnel público fijo
-  `https://crave-tidiness-poser.ngrok-free.dev` como servidor por defecto.
+  `https://medusa-chat.loca.lt` como servidor por defecto.
 
 ### Corregido
 
