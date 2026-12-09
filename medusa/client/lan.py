@@ -17,6 +17,7 @@ BROADCAST = "255.255.255.255"
 
 _lock = threading.Lock()
 _announcer: threading.Event | None = None
+_announced_port: int | None = None
 
 
 def encode(port: int) -> bytes:
@@ -60,13 +61,16 @@ def discover(timeout: float = 1.2, port: int = DISCOVERY_PORT) -> str:
 
 
 def announce(port: int, interval: float = 2.0, address: str = BROADCAST) -> None:
-    """Anuncia este servidor mientras el proceso siga vivo (una sola vez)."""
-    global _announcer
+    """Anuncia este servidor mientras el proceso siga vivo."""
+    global _announcer, _announced_port
     with _lock:
         if _announcer is not None and not _announcer.is_set():
-            return
+            if _announced_port == port:
+                return
+            _announcer.set()  # cambió el puerto: reiniciar el anuncio
         stop = threading.Event()
         _announcer = stop
+        _announced_port = port
 
     def loop() -> None:
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)

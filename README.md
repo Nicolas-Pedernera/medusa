@@ -182,6 +182,11 @@ medusa-server
 
 Por defecto escucha en `http://127.0.0.1:8000`.
 
+> En red local: el servidor se anuncia por UDP y los demás clientes Medusa de la
+> misma red lo encuentran solos, sin internet. Para que la comunicación no se
+> corte, dejá el servidor corriendo en un equipo fijo: si lo hospeda un cliente,
+> el servidor se detiene cuando ese cliente se cierra.
+
 **2) Cliente**
 
 ```bash
