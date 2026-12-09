@@ -1,0 +1,12 @@
+[Unit]
+Description=Tunel publico de Medusa (ngrok)
+After=network-online.target medusa-server.service
+
+[Service]
+Type=simple
+ExecStart=/home/dinosaur/.local/bin/ngrok http 8000 --url https://crave-tidiness-poser.ngrok-free.dev --log stdout
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

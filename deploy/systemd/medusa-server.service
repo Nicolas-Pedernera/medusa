@@ -1,0 +1,13 @@
+[Unit]
+Description=Servidor Medusa (relay de mensajes cifrados)
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/dinosaur/Escritorio/Nicolas Pedernera/Nuevo Proyecto/Mensajeria encriptada
+ExecStart=/usr/bin/python3 run_server.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target
