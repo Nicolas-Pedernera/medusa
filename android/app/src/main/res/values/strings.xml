@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name">Medusa</string>
     <!-- Servidor por defecto de release. El subdominio lo mantiene deploy/public-tunnel.sh. -->
-    <string name="default_server_url">https://medusa-chat.loca.lt</string>
+    <string name="default_server_url">https://chat-medusa.loca.lt</string>
 </resources>

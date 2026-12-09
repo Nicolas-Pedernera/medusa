@@ -8,7 +8,7 @@
 # lo detecta y reintenta hasta conseguir el pedido.
 set -u
 
-want="${MEDUSA_TUNNEL_SUBDOMAIN:-medusa-chat}"
+want="${MEDUSA_TUNNEL_SUBDOMAIN:-chat-medusa}"
 port="${MEDUSA_TUNNEL_PORT:-8000}"
 
 if [ -n "${LT_BIN:-}" ]; then
