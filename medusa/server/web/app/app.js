@@ -300,45 +300,6 @@ async function loginAccount(userId, password) {
   enterApp();
 }
 
-/** Abre en este navegador una bóveda exportada desde otro cliente (escritorio). */
-async function importVaultFile(file, password, typedId) {
-  let stored;
-  try { stored = JSON.parse(await file.text()); }
-  catch { throw new Error('El archivo no es una bóveda válida.'); }
-  if (!stored.kdf || !stored.nonce || !stored.ciphertext) throw new Error('El archivo no es una bóveda de Medusa.');
-
-  const salt = b64d(stored.kdf.salt);
-  const key = await deriveVaultKey(password, salt);
-  let data;
-  try {
-    data = JSON.parse(dec.decode(await aesGcmDecrypt(key, b64d(stored.nonce), b64d(stored.ciphertext), VAULT_AAD)));
-  } catch { throw new Error('Contraseña incorrecta o bóveda dañada.'); }
-
-  const userId = String(data.user_id || typedId || '').trim();
-  if (!/^\d{9,10}$/.test(userId)) throw new Error('La bóveda no tiene un ID de usuario válido.');
-  if (typedId && typedId !== userId) throw new Error(`La bóveda pertenece al ID ${userId}, no a ${typedId}.`);
-
-  const res = await api('/api/login', { method: 'POST', body: { user_id: userId, password } });
-  S.userId = userId;
-  S.token = res.token;
-  S.password = password;
-  S.vaultKey = key;
-  S.vaultSalt = salt;
-  loadVault(data);
-  await Vault.write(userId, key, salt, vaultData());
-  localStorage.setItem(SESSION_KEY, JSON.stringify({ user_id: userId, token: S.token }));
-  enterApp();
-  toast('Bóveda importada. Usá una sola app a la vez con esta cuenta.');
-}
-
-async function logout() {
-  if (S.ws) { try { S.ws.close(); } catch { /* ya cerrado */ } }
-  if (S.reconnectTimer) clearTimeout(S.reconnectTimer);
-  S.ws = null;
-  localStorage.removeItem(SESSION_KEY);
-  location.reload();
-}
-
 /* ------------------------------------------------------------------ */
 /* Contactos y mensajes                                                */
 /* ------------------------------------------------------------------ */
@@ -634,15 +595,8 @@ function setupEvents() {
     ev.preventDefault();
     authError.textContent = '';
     const fd = new FormData(formLogin);
-    const password = String(fd.get('password'));
-    const typedId = String(fd.get('user_id')).trim();
-    const file = fd.get('vault');
     try {
-      if (file && file.size) {
-        await importVaultFile(file, password, typedId);
-      } else {
-        await loginAccount(typedId, password);
-      }
+      await loginAccount(String(fd.get('user_id')).trim(), String(fd.get('password')));
     } catch (err) { authError.textContent = err.message; }
   };
 
@@ -652,26 +606,6 @@ function setupEvents() {
   };
 
   $('btn-logout').onclick = logout;
-
-  $('btn-export').onclick = async () => {
-    try {
-      const nonce = randomBytes(12);
-      const ct = await aesGcmEncrypt(S.vaultKey, nonce, enc.encode(JSON.stringify(vaultData())), VAULT_AAD);
-      const payload = {
-        version: 1,
-        kdf: { salt: b64e(S.vaultSalt), n: 16384, r: 8, p: 1 },
-        nonce: b64e(nonce),
-        ciphertext: b64e(ct),
-      };
-      const url = URL.createObjectURL(new Blob([JSON.stringify(payload)], { type: 'application/json' }));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${S.userId}.vault.json`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      toast('Bóveda exportada. Guardala en un lugar seguro.');
-    } catch (err) { toast(`No se pudo exportar: ${err.message}`, true); }
-  };
   $('btn-back').onclick = () => {
     document.body.classList.remove('chat-open');
     S.activePeer = null;
