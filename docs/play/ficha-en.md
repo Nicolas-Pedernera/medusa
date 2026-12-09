@@ -52,7 +52,7 @@ device, protected by your password.
 We use a numeric ID, not your real identity. Your messages are yours: Medusa
 does not read them, sell them or use them for advertising.
 
-Support and source: https://medusa-nicolas-pedernera.vercel.app
+Support and source: https://medusa-private.vercel.app
 
 ## What's new (max 500)
 
@@ -63,5 +63,5 @@ by ID, voice notes, calls and PIN/fingerprint lock.
 
 - Category: Communication
 - Tags: messaging, privacy, encryption
-- Website: https://medusa-nicolas-pedernera.vercel.app
+- Website: https://medusa-private.vercel.app
 - Support email: `[COMPLETAR: real email]`

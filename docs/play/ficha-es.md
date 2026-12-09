@@ -53,7 +53,7 @@ protegidas con tu contraseña.
 Usamos un ID numérico, no tu identidad real. Los mensajes son tuyos: Medusa no
 los mira, no los vende ni los usa para publicidad.
 
-Soporte y código: https://medusa-nicolas-pedernera.vercel.app
+Soporte y código: https://medusa-private.vercel.app
 
 ## Novedades (máx. 500)
 
@@ -64,7 +64,7 @@ extremo, contactos por ID, notas de voz, llamadas y bloqueo con PIN o huella.
 
 - Categoría: Comunicación
 - Etiquetas: mensajería, privacidad, cifrado
-- Sitio web: https://medusa-nicolas-pedernera.vercel.app
+- Sitio web: https://medusa-private.vercel.app
 - Email de soporte: `[COMPLETAR: email real]`
 
 ## Notas para la revisión (App access)

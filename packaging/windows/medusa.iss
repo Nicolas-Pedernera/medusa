@@ -5,7 +5,7 @@
 #define MyAppName "Medusa"
 #define MyAppVersion "0.2.2"
 #define MyAppPublisher "Medusa"
-#define MyAppURL "https://medusa-nicolas-pedernera.vercel.app"
+#define MyAppURL "https://medusa-private.vercel.app"
 #define MyAppExeName "Medusa.exe"
 
 [Setup]
