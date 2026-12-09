@@ -23,10 +23,7 @@
     <span>Medusa</span>
   </a>
   <nav>
-    <a href="#funciones">Funciones</a>
-    <a href="#capturas">Capturas</a>
-    <a href="#descargas">Descargas</a>
-    <a class="ghost" href="https://github.com/Nicolas-Pedernera/medusa">GitHub</a>
+    <a class="ghost" href="app/" data-webchat>Iniciar sesión</a>
   </nav>
 </header>
 
@@ -47,7 +44,7 @@
   </p>
   <div class="cta">
     <a class="btn primary" href="#descargas">Descargar</a>
-    <a class="btn" id="webchat" href="app/">Abrir Medusa Web</a>
+    <a class="btn" id="webchat" href="app/" data-webchat>Abrir Medusa Web</a>
     <a class="btn" href="https://github.com/Nicolas-Pedernera/medusa">Ver el código</a>
   </div>
   <ul class="pills">
@@ -229,7 +226,9 @@
     var host = location.hostname;
     var sameServer = host === 'localhost' || host === '127.0.0.1' || host.slice(-8) === '.loca.lt';
     if (!sameServer) {
-      document.getElementById('webchat').href = 'https://medusa-chat.loca.lt/app/';
+      Array.prototype.forEach.call(document.querySelectorAll('[data-webchat]'), function (link) {
+        link.href = 'https://medusa-chat.loca.lt/app/';
+      });
     }
   })();
 
