@@ -238,7 +238,8 @@ h1 .grad {
 .steps li { margin: 10px 0; }
 .steps strong { color: var(--text); }
 .install .muted { max-width: 720px; }
-.pricing p { color: var(--muted); max-width: 760px; font-size: 17px; }
+.pricing { text-align: center; }
+.pricing p { color: var(--muted); max-width: 760px; margin-left: auto; margin-right: auto; font-size: 17px; }
 .pricing strong { color: var(--text); }
 
 /* --- footer --------------------------------------------------------------- */
