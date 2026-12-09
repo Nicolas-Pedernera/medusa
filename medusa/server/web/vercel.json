@@ -1,0 +1,10 @@
+{
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "medusa-nicolas-pedernera.vercel.app" }],
+      "destination": "https://medusa-private.vercel.app/:path*",
+      "permanent": true
+    }
+  ]
+}
