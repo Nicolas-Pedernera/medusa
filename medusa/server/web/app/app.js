@@ -300,6 +300,14 @@ async function loginAccount(userId, password) {
   enterApp();
 }
 
+async function logout() {
+  if (S.ws) { try { S.ws.close(); } catch { /* ya cerrado */ } }
+  if (S.reconnectTimer) clearTimeout(S.reconnectTimer);
+  S.ws = null;
+  localStorage.removeItem(SESSION_KEY);
+  location.reload();
+}
+
 /* ------------------------------------------------------------------ */
 /* Contactos y mensajes                                                */
 /* ------------------------------------------------------------------ */
