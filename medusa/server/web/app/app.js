@@ -71,24 +71,48 @@ const S = {
   ws: null,
   reconnectTimer: null,
   msgCounter: 0,
+  extra: null,
 };
 
 const SESSION_KEY = 'medusa.session';
+const VAULT_AAD = enc.encode('SecureMsg-Vault-v1');
 
 function vaultData() {
-  return {
-    version: 1,
-    identity: {
-      dh_priv: b64e(S.identity.dhPriv), dh_pub: b64e(S.identity.dhPub),
-      sign_priv: b64e(S.identity.signPriv), sign_pub: b64e(S.identity.signPub),
+  // Mismo esquema que el cliente de escritorio: la bóveda se puede mover
+  // entre la web y el escritorio sin perder nada.
+  const base = S.extra ? { ...S.extra } : {
+    contacts: [], seen_ids: [], nickname: '', aliases: {}, peer_names: {},
+    avatar: null, peer_avatars: {},
+    settings: {
+      auto_destruct: false, auto_destruct_seconds: 60, show_online: true,
+      delivery_receipts: true, read_receipts: true,
     },
-    spk: { id: S.spk.id, priv: b64e(S.spk.priv), pub: b64e(S.spk.pub), sig: b64e(S.spk.sig) },
-    otpks: S.otpks.map((k) => ({ id: k.id, priv: b64e(k.priv), pub: b64e(k.pub) })),
-    next_otpk_id: S.nextOtpkId,
-    peers: S.peers,
-    sessions: S.sessions,
-    messages: S.messages,
   };
+  base.user_id = S.userId;
+  base.identity = {
+    dh_priv: b64e(S.identity.dhPriv), dh_pub: b64e(S.identity.dhPub),
+    sign_priv: b64e(S.identity.signPriv), sign_pub: b64e(S.identity.signPub),
+  };
+  base.signed_prekey = { id: S.spk.id, priv: b64e(S.spk.priv), pub: b64e(S.spk.pub), sig: b64e(S.spk.sig) };
+  base.otpks = S.otpks.map((k) => ({ id: k.id, priv: b64e(k.priv), pub: b64e(k.pub) }));
+  base.next_otpk_id = S.nextOtpkId;
+  base.peers = Object.fromEntries(Object.entries(S.peers).map(([peer, p]) => [peer, {
+    identity_dh: p.identityDh, identity_sign: p.identitySign,
+    fingerprint: p.fingerprint, first_seen: p.firstSeen,
+  }]));
+  base.sessions = S.sessions;
+  base.messages = Object.fromEntries(Object.entries(S.messages).map(([peer, list]) => [peer,
+    list.map((m) => {
+      const out = {
+        id: m.id, from: m.mine ? S.userId : peer, text: m.text, ts: m.ts,
+        mine: !!m.mine, expires_at: m.expiresAt ?? null,
+      };
+      if (m.kind) out.kind = m.kind;
+      if (m.media) out.media = m.media;
+      return out;
+    }),
+  ]));
+  return base;
 }
 
 function loadVault(data) {
@@ -96,12 +120,29 @@ function loadVault(data) {
     dhPriv: b64d(data.identity.dh_priv), dhPub: b64d(data.identity.dh_pub),
     signPriv: b64d(data.identity.sign_priv), signPub: b64d(data.identity.sign_pub),
   };
-  S.spk = { id: Number(data.spk.id), priv: b64d(data.spk.priv), pub: b64d(data.spk.pub), sig: b64d(data.spk.sig) };
+  const spk = data.signed_prekey || data.spk;
+  S.spk = { id: Number(spk.id), priv: b64d(spk.priv), pub: b64d(spk.pub), sig: b64d(spk.sig) };
   S.otpks = (data.otpks || []).map((k) => ({ id: Number(k.id), priv: b64d(k.priv), pub: b64d(k.pub) }));
-  S.nextOtpkId = data.next_otpk_id || 1;
-  S.peers = data.peers || {};
+  S.nextOtpkId = Number(data.next_otpk_id || 1);
+  S.peers = Object.fromEntries(Object.entries(data.peers || {}).map(([peer, p]) => [peer, {
+    identityDh: p.identityDh ?? p.identity_dh ?? '',
+    identitySign: p.identitySign ?? p.identity_sign ?? '',
+    fingerprint: p.fingerprint || '',
+    firstSeen: p.firstSeen ?? p.first_seen ?? 0,
+  }]));
   S.sessions = data.sessions || {};
-  S.messages = data.messages || {};
+  S.messages = Object.fromEntries(Object.entries(data.messages || {}).map(([peer, list]) => [peer,
+    (list || []).map((m) => ({
+      id: m.id, mine: !!m.mine, text: m.text || '', ts: m.ts,
+      kind: m.kind, media: m.media, expiresAt: m.expires_at ?? m.expiresAt ?? null,
+    })),
+  ]));
+  // Guardamos lo que no manejamos (apodo, contactos, ajustes, avatar...) para
+  // devolverlo intacto al exportar.
+  S.extra = { ...data };
+  for (const key of ['user_id', 'identity', 'signed_prekey', 'spk', 'otpks', 'next_otpk_id', 'peers', 'sessions', 'messages']) {
+    delete S.extra[key];
+  }
 }
 
 async function persist() {
@@ -197,6 +238,37 @@ async function loginAccount(userId, password) {
   enterApp();
 }
 
+/** Abre en este navegador una bóveda exportada desde otro cliente (escritorio). */
+async function importVaultFile(file, password, typedId) {
+  let stored;
+  try { stored = JSON.parse(await file.text()); }
+  catch { throw new Error('El archivo no es una bóveda válida.'); }
+  if (!stored.kdf || !stored.nonce || !stored.ciphertext) throw new Error('El archivo no es una bóveda de Medusa.');
+
+  const salt = b64d(stored.kdf.salt);
+  const key = await deriveVaultKey(password, salt);
+  let data;
+  try {
+    data = JSON.parse(dec.decode(await aesGcmDecrypt(key, b64d(stored.nonce), b64d(stored.ciphertext), VAULT_AAD)));
+  } catch { throw new Error('Contraseña incorrecta o bóveda dañada.'); }
+
+  const userId = String(data.user_id || typedId || '').trim();
+  if (!/^\d{9,10}$/.test(userId)) throw new Error('La bóveda no tiene un ID de usuario válido.');
+  if (typedId && typedId !== userId) throw new Error(`La bóveda pertenece al ID ${userId}, no a ${typedId}.`);
+
+  const res = await api('/api/login', { method: 'POST', body: { user_id: userId, password } });
+  S.userId = userId;
+  S.token = res.token;
+  S.password = password;
+  S.vaultKey = key;
+  S.vaultSalt = salt;
+  loadVault(data);
+  await Vault.write(userId, key, salt, vaultData());
+  localStorage.setItem(SESSION_KEY, JSON.stringify({ user_id: userId, token: S.token }));
+  enterApp();
+  toast('Bóveda importada. Usá una sola app a la vez con esta cuenta.');
+}
+
 async function logout() {
   if (S.ws) { try { S.ws.close(); } catch { /* ya cerrado */ } }
   if (S.reconnectTimer) clearTimeout(S.reconnectTimer);
@@ -225,15 +297,38 @@ function upsertPeer(peer, identityDh, identitySign) {
 }
 
 function addMessage(peer, message) {
-  (S.messages[peer] ||= []).push(message);
-  if (S.messages[peer].length > 500) S.messages[peer].shift();
+  const list = (S.messages[peer] ||= []);
+  if (message.id != null && list.some((m) => m.id === message.id && m.mine === message.mine)) return false;
+  list.push(message);
+  if (list.length > 500) list.shift();
+  return true;
+}
+
+/** El payload de texto viaja como JSON, igual que en escritorio y Android. */
+function chatPayload(text) {
+  return JSON.stringify({ text, nick: '' });
+}
+
+function parsePayload(raw) {
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      if (parsed.receipt) {
+        return { receipt: true, ids: (parsed.ids || []).map(Number), read: !!parsed.read };
+      }
+      let text = typeof parsed.text === 'string' ? parsed.text : '';
+      if (!text && parsed.media) text = `📎 ${parsed.media.kind || 'adjunto'}`;
+      return { text };
+    }
+  } catch { /* payload de texto plano */ }
+  return { text: String(raw) };
 }
 
 async function sendMessage(peer, text) {
   let envelope;
   if (!S.sessions[peer]) {
     const bundle = await api(`/api/bundle/${peer}`, { token: S.token });
-    const first = await encryptFirst(S.userId, peer, S.identity, bundle, text);
+    const first = await encryptFirst(S.userId, peer, S.identity, bundle, chatPayload(text));
     envelope = first.envelope;
     S.sessions[peer] = first.ratchet.toDict();
     if (!S.peers[peer]) {
@@ -241,23 +336,23 @@ async function sendMessage(peer, text) {
     }
   } else {
     const ratchet = Ratchet.fromDict(S.sessions[peer]);
-    envelope = await encryptNext(S.userId, peer, ratchet, text);
+    envelope = await encryptNext(S.userId, peer, ratchet, chatPayload(text));
     S.sessions[peer] = ratchet.toDict();
   }
-  await api('/api/send', { method: 'POST', token: S.token, body: { to: peer, envelope } });
-  addMessage(peer, { id: ++S.msgCounter, mine: true, text, ts: now() });
+  const res = await api('/api/send', { method: 'POST', token: S.token, body: { to: peer, envelope } });
+  addMessage(peer, { id: res.id, mine: true, text, ts: res.ts || now() });
   await persist();
   renderChatList();
   renderMessages();
 }
 
-async function receiveEnvelope(from, envelope) {
-  let text;
+async function receiveEnvelope(from, envelope, serverId) {
+  let raw;
   if (envelope.type === 'prekey') {
     const opkId = envelope.x3dh?.opk_id;
     const otpk = opkId != null ? S.otpks.find((k) => k.id === Number(opkId)) : null;
     const result = await decryptFirst(envelope, S.identity, S.spk, otpk);
-    text = result.text;
+    raw = result.text;
     const tofu = upsertPeer(from, result.identityPair[0], result.identityPair[1]);
     if (tofu.changed) {
       toast(`⚠ La identidad de ${from} cambió. Posible interceptación.`, true);
@@ -272,10 +367,20 @@ async function receiveEnvelope(from, envelope) {
       return;
     }
     const ratchet = Ratchet.fromDict(S.sessions[from]);
-    text = await decryptExisting(envelope, ratchet);
+    raw = await decryptExisting(envelope, ratchet);
     S.sessions[from] = ratchet.toDict();
   }
-  addMessage(from, { id: ++S.msgCounter, mine: false, text, ts: now() });
+  const payload = parsePayload(raw);
+  if (payload.receipt) {
+    let changed = false;
+    for (const m of S.messages[from] || []) {
+      if (m.mine && payload.ids.includes(m.id)) { m.read = payload.read || m.read; changed = true; }
+    }
+    if (changed) { await persist(); if (S.activePeer === from) renderMessages(); }
+    return;
+  }
+  if (!payload.text) return;
+  addMessage(from, { id: serverId ?? ++S.msgCounter, mine: false, text: payload.text, ts: now() });
   await persist();
   renderChatList();
   if (S.activePeer === from) renderMessages();
@@ -313,7 +418,7 @@ function connectWs() {
     let msg;
     try { msg = JSON.parse(ev.data); } catch { return; }
     if (msg.type === 'message') {
-      try { await receiveEnvelope(msg.from, msg.envelope); }
+      try { await receiveEnvelope(msg.from, msg.envelope, msg.id); }
       catch (err) { toast(`No se pudo descifrar el mensaje: ${err.message}`, true); }
     } else if (msg.type === 'presence') {
       if (msg.online) S.online.add(msg.user); else S.online.delete(msg.user);
@@ -467,8 +572,15 @@ function setupEvents() {
     ev.preventDefault();
     authError.textContent = '';
     const fd = new FormData(formLogin);
+    const password = String(fd.get('password'));
+    const typedId = String(fd.get('user_id')).trim();
+    const file = fd.get('vault');
     try {
-      await loginAccount(String(fd.get('user_id')).trim(), String(fd.get('password')));
+      if (file && file.size) {
+        await importVaultFile(file, password, typedId);
+      } else {
+        await loginAccount(typedId, password);
+      }
     } catch (err) { authError.textContent = err.message; }
   };
 
@@ -478,6 +590,26 @@ function setupEvents() {
   };
 
   $('btn-logout').onclick = logout;
+
+  $('btn-export').onclick = async () => {
+    try {
+      const nonce = randomBytes(12);
+      const ct = await aesGcmEncrypt(S.vaultKey, nonce, enc.encode(JSON.stringify(vaultData())), VAULT_AAD);
+      const payload = {
+        version: 1,
+        kdf: { salt: b64e(S.vaultSalt), n: 16384, r: 8, p: 1 },
+        nonce: b64e(nonce),
+        ciphertext: b64e(ct),
+      };
+      const url = URL.createObjectURL(new Blob([JSON.stringify(payload)], { type: 'application/json' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${S.userId}.vault.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast('Bóveda exportada. Guardala en un lugar seguro.');
+    } catch (err) { toast(`No se pudo exportar: ${err.message}`, true); }
+  };
   $('btn-back').onclick = () => {
     document.body.classList.remove('chat-open');
     S.activePeer = null;

@@ -40,8 +40,11 @@
       <label>Contraseña
         <input type="password" name="password" required autocomplete="current-password">
       </label>
+      <label class="file">¿Venís de otra app? Importá tu bóveda (opcional)
+        <input type="file" name="vault" accept=".json,application/json">
+      </label>
       <button class="btn primary" type="submit">Entrar</button>
-      <p class="hint">Solo funciona si la cuenta se creó antes en este navegador.</p>
+      <p class="hint">Si la cuenta se creó en este navegador, entra con ID y contraseña. Si está en el escritorio, subí acá el archivo de bóveda para abrirla en la web.</p>
     </form>
 
     <p id="auth-error" class="error" role="alert"></p>
@@ -55,6 +58,7 @@
       <img src="../assets/logo.png" alt="">
       <strong>Medusa</strong>
       <span id="conn" class="dot" title="Conexión"></span>
+      <button id="btn-export" class="icon" title="Exportar bóveda" type="button">⤓</button>
       <button id="btn-logout" class="icon" title="Cerrar sesión" type="button">⎋</button>
     </header>
 
