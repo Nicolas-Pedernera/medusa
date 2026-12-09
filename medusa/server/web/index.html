@@ -24,8 +24,7 @@
   </a>
   <nav>
     <a href="#funciones">Funciones</a>
-    <a href="#escritorio">Escritorio</a>
-    <a href="#android">Android</a>
+    <a href="#capturas">Capturas</a>
     <a href="#descargas">Descargas</a>
     <a class="ghost" href="https://github.com/Nicolas-Pedernera/medusa">GitHub</a>
   </nav>
@@ -62,10 +61,8 @@
 <section class="banner">
   <img src="assets/neon.jpg" alt="Arte neón de Medusa">
   <div class="banner-text">
-    <p class="banner-lead">
-      <strong>Privacidad de verdad, no una promesa.</strong>
-      El servidor nunca ve tus claves privadas ni el contenido de tus chats.
-    </p>
+    <h2 class="banner-title">Privacidad de verdad, no una promesa.</h2>
+    <p class="banner-sub">El servidor nunca ve tus claves privadas ni el contenido de tus chats.</p>
   </div>
 </section>
 
@@ -100,34 +97,48 @@
   </div>
 </section>
 
-<section id="escritorio" class="showcase">
-  <p class="eyebrow">Escritorio</p>
-  <h2>Tu chat, en pantalla grande</h2>
-  <p class="muted">Linux, Windows y macOS · PySide6</p>
-  <div class="desktop-gallery">
-    <div class="window small side">
-      <div class="bar"><i></i><i></i><i></i></div>
-      <img src="assets/desktop-login.png" alt="Pantalla de acceso de Medusa">
-    </div>
-    <div class="window main">
-      <div class="bar"><i></i><i></i><i></i><span>Medusa</span></div>
-      <img src="assets/desktop-chat.png" alt="Conversación de Medusa en escritorio">
-    </div>
-    <div class="window small side">
-      <div class="bar"><i></i><i></i><i></i></div>
-      <img src="assets/desktop-settings.png" alt="Ajustes de Medusa">
-    </div>
-  </div>
-</section>
+<section id="capturas" class="gallery">
+  <p class="eyebrow">Capturas</p>
+  <h2>Así se ve Medusa</h2>
+  <p class="muted">Escritorio (Linux, Windows, macOS) y Android · mismo cifrado en todos</p>
 
-<section id="android" class="showcase android">
-  <p class="eyebrow">Android</p>
-  <h2>La misma privacidad en el bolsillo</h2>
-  <p class="muted">Kotlin + Jetpack Compose · PIN o huella · llamadas WebRTC</p>
-  <div class="phones">
-    <figure class="phone"><img src="assets/phone-chat.png" alt="Chat en Android"></figure>
-    <figure class="phone"><img src="assets/phone-settings.png" alt="Ajustes en Android"></figure>
-    <figure class="phone"><img src="assets/phone-lock.png" alt="Bloqueo en Android"></figure>
+  <div class="carousel" id="carousel">
+    <div class="stage">
+      <figure class="slide active" data-kind="desktop">
+        <img src="assets/desktop-chat.png" alt="Conversación cifrada en el escritorio">
+        <figcaption><b>Escritorio</b> Conversación cifrada</figcaption>
+      </figure>
+      <figure class="slide" data-kind="desktop">
+        <img src="assets/desktop-login.png" alt="Pantalla de acceso en el escritorio">
+        <figcaption><b>Escritorio</b> Acceso con ID y contraseña</figcaption>
+      </figure>
+      <figure class="slide" data-kind="desktop">
+        <img src="assets/desktop-settings.png" alt="Ajustes en el escritorio">
+        <figcaption><b>Escritorio</b> Ajustes y apodo</figcaption>
+      </figure>
+      <figure class="slide" data-kind="phone">
+        <img src="assets/phone-chat.png" alt="Chat en Android">
+        <figcaption><b>Android</b> Chat cifrado</figcaption>
+      </figure>
+      <figure class="slide" data-kind="phone">
+        <img src="assets/phone-settings.png" alt="Ajustes en Android">
+        <figcaption><b>Android</b> Ajustes</figcaption>
+      </figure>
+      <figure class="slide" data-kind="phone">
+        <img src="assets/phone-lock.png" alt="Bloqueo en Android">
+        <figcaption><b>Android</b> Bloqueo con PIN o huella</figcaption>
+      </figure>
+    </div>
+    <button class="arrow prev" type="button" aria-label="Captura anterior">‹</button>
+    <button class="arrow next" type="button" aria-label="Captura siguiente">›</button>
+    <div class="dots">
+      <button class="dot active" type="button" aria-label="Captura 1"></button>
+      <button class="dot" type="button" aria-label="Captura 2"></button>
+      <button class="dot" type="button" aria-label="Captura 3"></button>
+      <button class="dot" type="button" aria-label="Captura 4"></button>
+      <button class="dot" type="button" aria-label="Captura 5"></button>
+      <button class="dot" type="button" aria-label="Captura 6"></button>
+    </div>
   </div>
 </section>
 
@@ -234,6 +245,45 @@
     if (!sameServer) {
       document.getElementById('webchat').href = 'https://medusa-chat.loca.lt/app/';
     }
+  })();
+
+  // Carrusel de capturas: flechas, puntos, teclado y swipe.
+  (function () {
+    var carousel = document.getElementById('carousel');
+    if (!carousel) return;
+    var slides = Array.prototype.slice.call(carousel.querySelectorAll('.slide'));
+    var dots = Array.prototype.slice.call(carousel.querySelectorAll('.dot'));
+    var index = 0;
+
+    function show(next) {
+      index = (next + slides.length) % slides.length;
+      slides.forEach(function (slide, i) {
+        slide.classList.toggle('active', i === index);
+      });
+      dots.forEach(function (dot, i) {
+        dot.classList.toggle('active', i === index);
+      });
+    }
+
+    carousel.querySelector('.prev').addEventListener('click', function () { show(index - 1); });
+    carousel.querySelector('.next').addEventListener('click', function () { show(index + 1); });
+    dots.forEach(function (dot, i) {
+      dot.addEventListener('click', function () { show(i); });
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'ArrowLeft') show(index - 1);
+      if (event.key === 'ArrowRight') show(index + 1);
+    });
+    var startX = null;
+    carousel.addEventListener('touchstart', function (event) {
+      startX = event.touches[0].clientX;
+    }, { passive: true });
+    carousel.addEventListener('touchend', function (event) {
+      if (startX === null) return;
+      var dx = event.changedTouches[0].clientX - startX;
+      if (Math.abs(dx) > 40) show(index + (dx < 0 ? 1 : -1));
+      startX = null;
+    }, { passive: true });
   })();
 </script>
 
