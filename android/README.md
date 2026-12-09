@@ -19,7 +19,7 @@ Si hace falta, creá `android/local.properties` con `sdk.dir=/ruta/al/Android/Sd
 
 La dirección del servidor **nunca se muestra en la interfaz**. Se define en
 `app/src/main/res/values/strings.xml` (`default_server_url`): release usa
-`https://medusa-chat.loca.lt`, y debug la sobreescribe en
+`https://crave-tidiness-poser.ngrok-free.dev`, y debug la sobreescribe en
 `app/src/debug/res/values/strings.xml` con `http://10.0.2.2:8000` (el emulador
 llega así al equipo anfitrión). El tráfico sin cifrar solo se permite en debug;
 la build de release exige HTTPS.
