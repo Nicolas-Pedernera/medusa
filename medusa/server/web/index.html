@@ -44,6 +44,7 @@
   </p>
   <div class="cta">
     <a class="btn primary" href="#descargas">Descargar</a>
+    <a class="btn" id="webchat" href="app/">Abrir Medusa Web</a>
     <a class="btn" href="https://github.com/Nicolas-Pedernera/medusa">Ver el código</a>
   </div>
   <ul class="pills">
@@ -217,6 +218,18 @@
     <a href="https://github.com/Nicolas-Pedernera/medusa">GitHub</a>
   </nav>
 </footer>
+
+<script>
+  // El chat web necesita hablar con la API de Medusa: cuando la landing se
+  // sirve desde otro host (Vercel), se apunta al servidor de chat.
+  (function () {
+    var host = location.hostname;
+    var sameServer = host === 'localhost' || host === '127.0.0.1' || host.slice(-8) === '.loca.lt';
+    if (!sameServer) {
+      document.getElementById('webchat').href = 'https://medusa-chat.loca.lt/app/';
+    }
+  })();
+</script>
 
 </body>
 </html>
