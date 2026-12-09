@@ -72,6 +72,7 @@ const S = {
   reconnectTimer: null,
   msgCounter: 0,
   extra: null,
+  vaultVersion: 0,
 };
 
 const SESSION_KEY = 'medusa.session';
@@ -89,6 +90,7 @@ function vaultData() {
     },
   };
   base.user_id = S.userId;
+  base.vault_version = S.vaultVersion;
   base.identity = {
     dh_priv: b64e(S.identity.dhPriv), dh_pub: b64e(S.identity.dhPub),
     sign_priv: b64e(S.identity.signPriv), sign_pub: b64e(S.identity.signPub),
@@ -116,6 +118,7 @@ function vaultData() {
 }
 
 function loadVault(data) {
+  S.vaultVersion = Number(data.vault_version || 0);
   S.identity = {
     dhPriv: b64d(data.identity.dh_priv), dhPub: b64d(data.identity.dh_pub),
     signPriv: b64d(data.identity.sign_priv), signPub: b64d(data.identity.sign_pub),
@@ -148,6 +151,34 @@ function loadVault(data) {
 async function persist() {
   if (!S.userId || !S.vaultKey) return;
   await Vault.write(S.userId, S.vaultKey, S.vaultSalt, vaultData());
+  await uploadVault();
+}
+
+/** Sube la copia cifrada al servidor (automático, sin intervención del usuario). */
+async function uploadVault() {
+  if (!S.token) return;
+  try {
+    const blob = localStorage.getItem(Vault.key(S.userId));
+    const res = await api('/api/vault', {
+      method: 'PUT', token: S.token,
+      body: { version: S.vaultVersion, blob },
+    });
+    S.vaultVersion = res.version;
+    await Vault.write(S.userId, S.vaultKey, S.vaultSalt, vaultData());
+  } catch (err) {
+    if (String(err.message).includes('cambió')) {
+      toast('Otra app modificó esta cuenta. Recargá la página para continuar.', true);
+    }
+  }
+}
+
+async function fetchRemoteVault(token) {
+  try {
+    return await api('/api/vault', { token });
+  } catch (err) {
+    if (/404|no hay bóveda/.test(err.message)) return null;
+    throw err;
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -216,18 +247,49 @@ async function registerAccount(password) {
   S.otpks = otpks;
   S.nextOtpkId = nextOtpkId;
   S.peers = {}; S.sessions = {}; S.messages = {};
+  S.vaultVersion = 0;
   const { key, salt } = await Vault.create(S.userId, password, vaultData());
   S.vaultKey = key; S.vaultSalt = salt;
   localStorage.setItem(SESSION_KEY, JSON.stringify({ user_id: S.userId, token: S.token }));
+  await persist(); // publica la copia cifrada inicial en el servidor
   enterApp();
 }
 
 async function loginAccount(userId, password) {
-  if (!Vault.exists(userId)) {
-    throw new Error('Esta cuenta no está en este navegador: las claves no se pueden recuperar desde el servidor.');
-  }
-  const { data, key, salt } = await Vault.unlock(userId, password);
   const res = await api('/api/login', { method: 'POST', body: { user_id: userId, password } });
+  let data = null;
+  let key = null;
+  let salt = null;
+  if (Vault.exists(userId)) {
+    ({ data, key, salt } = await Vault.unlock(userId, password));
+  }
+  const remote = await fetchRemoteVault(res.token);
+  const localVersion = data ? Number(data.vault_version || 0) : 0;
+
+  if (remote && (!data || Number(remote.version) > localVersion)) {
+    // La copia del servidor es más nueva: se abre sola, sin pedir nada.
+    const stored = JSON.parse(remote.blob);
+    salt = b64d(stored.kdf.salt);
+    key = await deriveVaultKey(password, salt);
+    try {
+      data = JSON.parse(dec.decode(await aesGcmDecrypt(key, b64d(stored.nonce), b64d(stored.ciphertext), VAULT_AAD)));
+    } catch {
+      throw new Error('La bóveda sincronizada no se pudo abrir con esa contraseña.');
+    }
+    data.vault_version = Number(remote.version);
+    await Vault.write(userId, key, salt, data);
+  } else if (!data) {
+    throw new Error('Esta cuenta todavía no sincronizó su bóveda. Abrilá una vez desde el dispositivo donde la creaste.');
+  } else if (remote && localVersion > Number(remote.version)) {
+    // La copia local es más nueva: se publica.
+    const pushed = await api('/api/vault', {
+      method: 'PUT', token: res.token,
+      body: { version: Number(remote.version), blob: localStorage.getItem(Vault.key(userId)) },
+    });
+    data.vault_version = pushed.version;
+    await Vault.write(userId, key, salt, data);
+  }
+
   S.userId = res.user_id;
   S.token = res.token;
   S.password = password;

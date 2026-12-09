@@ -95,6 +95,16 @@ class Store:
                     created_at REAL NOT NULL,
                     PRIMARY KEY (user_id, peer_id)
                 );
+
+                -- Copia cifrada de la bóveda del cliente (el servidor no puede
+                -- abrirla: la clave sale de la contraseña del usuario).
+                CREATE TABLE IF NOT EXISTS vaults (
+                    user_id    TEXT PRIMARY KEY,
+                    version    INTEGER NOT NULL,
+                    blob       TEXT NOT NULL,
+                    updated_at REAL NOT NULL,
+                    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+                );
                 """
             )
 
@@ -273,6 +283,44 @@ class Store:
             "otpk": {"id": otpk["id"], "pub": otpk["pub"]} if otpk else None,
             "otpk_remaining": int(remaining),
         }
+
+    # --- bóveda sincronizada ------------------------------------------------
+
+    def get_vault(self, user_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT version, blob, updated_at FROM vaults WHERE user_id = ?",
+                (user_id,),
+            ).fetchone()
+        if not row:
+            return None
+        return {
+            "version": int(row["version"]),
+            "blob": row["blob"],
+            "updated_at": float(row["updated_at"]),
+        }
+
+    def put_vault(self, user_id: str, expected: int, blob: str) -> int | None:
+        """Guarda la bóveda si la versión esperada coincide. Devuelve la nueva."""
+        ts = time.time()
+        with self._lock, self._conn:
+            row = self._conn.execute(
+                "SELECT version FROM vaults WHERE user_id = ?", (user_id,)
+            ).fetchone()
+            current = int(row["version"]) if row else 0
+            if expected != current:
+                return None
+            version = current + 1
+            self._conn.execute(
+                """INSERT INTO vaults (user_id, version, blob, updated_at)
+                   VALUES (?, ?, ?, ?)
+                   ON CONFLICT(user_id) DO UPDATE SET
+                     version = excluded.version,
+                     blob = excluded.blob,
+                     updated_at = excluded.updated_at""",
+                (user_id, version, blob, ts),
+            )
+        return version
 
     # --- mensajes -----------------------------------------------------------
 

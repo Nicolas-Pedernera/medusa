@@ -32,7 +32,12 @@ El servidor relay guarda lo mínimo necesario para entregar mensajes:
 | Claves públicas (identidad DH, firma, preclave firmada y preclaves de un solo uso) | Establecer sesiones cifradas | Las preclaves de un solo uso se consumen; el resto, hasta eliminar la cuenta |
 | Token de sesión (aleatorio) | Autorizar el dispositivo | Hasta cerrar sesión o eliminar la cuenta |
 | Sobres cifrados + ID remitente/destinatario + fecha | Entregar el mensaje al destinatario | Se borran al entregarse; si no se entrega, quedan en cola |
+| Copia cifrada de tu bóveda | Abrir la misma cuenta en otro dispositivo (web/escritorio) | Hasta que la reemplaces; se borra al eliminar la cuenta |
 | Pares de IDs que intercambiaron mensajes | Avisar presencia solo a contactos existentes | Hasta eliminar la cuenta |
+
+La copia de la bóveda está cifrada con una clave derivada de tu contraseña
+(scrypt + AES-256-GCM): el servidor **no puede abrirla** ni leer tus claves,
+contactos ni historial.
 
 El servidor **no recibe**: nombres, apodos (viajan cifrados dentro de los
 mensajes), contenido en claro, claves privadas, historial descifrado, ubicación

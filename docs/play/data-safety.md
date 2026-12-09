@@ -21,6 +21,7 @@ comportamiento actual del cliente Android y del servidor relay.
 | Categoría Play | Dato | ¿Recopila? | ¿Comparte? | Finalidad | Obligatorio | Eliminable |
 |---|---|---|---|---|---|---|
 | Información personal | IDs de usuario (ID numérico) | Sí | No | Funcionalidad de la app, gestión de cuenta | Sí | Sí |
+| Archivos y documentos | Copia cifrada de la bóveda (claves y contactos) | Sí | No | Sincronizar la cuenta entre dispositivos | No | Sí |
 | Mensajes | Mensajes dentro de la app (sobres cifrados) | Sí | No | Funcionalidad de la app | Sí | Sí |
 | Fotos y videos | Fotos/videos enviados como adjuntos | Sí | No | Funcionalidad de la app | No | Sí |
 | Audio | Notas de voz y audio de llamadas | Sí | No | Funcionalidad de la app | No | Sí |

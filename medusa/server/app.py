@@ -84,6 +84,11 @@ class PresenceRequest(BaseModel):
     visible: bool
 
 
+class VaultIn(BaseModel):
+    version: int = Field(ge=0)
+    blob: str = Field(min_length=2, max_length=16 * 1024 * 1024)
+
+
 # --- utilidades ------------------------------------------------------------
 
 def _b64(value: str, expected: int | None, field: str) -> bytes:
@@ -276,6 +281,25 @@ async def set_presence(
 @app.get("/api/my-prekeys")
 def my_prekeys(user: Annotated[str, Depends(current_user)]) -> dict[str, int]:
     return {"otpk_count": store.count_otpks(user)}
+
+
+@app.get("/api/vault")
+def get_vault(user: Annotated[str, Depends(current_user)]) -> dict[str, Any]:
+    """Copia cifrada de la bóveda del usuario (el servidor no puede abrirla)."""
+    row = store.get_vault(user)
+    if not row:
+        raise HTTPException(404, "no hay bóveda sincronizada")
+    return row
+
+
+@app.put("/api/vault")
+def put_vault(
+    req: VaultIn, user: Annotated[str, Depends(current_user)]
+) -> dict[str, int]:
+    version = store.put_vault(user, req.version, req.blob)
+    if version is None:
+        raise HTTPException(409, "la bóveda cambió en otro dispositivo")
+    return {"version": version}
 
 
 @app.post("/api/send")

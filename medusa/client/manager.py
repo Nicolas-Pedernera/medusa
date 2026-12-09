@@ -51,6 +51,12 @@ class SessionManager:
         self.token = token
         self.offline = offline
         self._lock = threading.RLock()
+        # Sincronización automática de la bóveda (copia cifrada en el servidor).
+        self._vault_version = int(vault.data.get("vault_version", 0))
+        self._sync_lock = threading.Lock()
+        self._sync_dirty = False
+        self._sync_running = False
+        self.sync_warning = ""
 
         data = vault.data
         self.data = data
@@ -311,7 +317,58 @@ class SessionManager:
         ]
         self.data["identity"] = self.identity.to_dict()
         self.data["signed_prekey"] = self.signed_prekey.to_dict()
+        self.data["vault_version"] = self._vault_version
         self.vault.save()
+        self._schedule_vault_sync()
+
+    # --- sincronización de la bóveda ----------------------------------------
+
+    def _schedule_vault_sync(self) -> None:
+        """Sube la bóveda cifrada al servidor sin bloquear la interfaz."""
+        if self.offline or not self.token:
+            return
+        with self._sync_lock:
+            self._sync_dirty = True
+            if self._sync_running:
+                return
+            self._sync_running = True
+        threading.Thread(
+            target=self._vault_sync_loop, name="medusa-vault-sync", daemon=True
+        ).start()
+
+    def _vault_sync_loop(self) -> None:
+        while True:
+            with self._sync_lock:
+                if not self._sync_dirty:
+                    self._sync_running = False
+                    return
+                self._sync_dirty = False
+            time.sleep(1.0)  # agrupa varios cambios seguidos
+            try:
+                blob = self.vault.path.read_text("utf-8")
+            except OSError:
+                continue
+            try:
+                version = self.api.upload_vault(self.token, self._vault_version, blob)
+            except ApiError as exc:
+                if exc.status in (401, 409):
+                    self.sync_warning = (
+                        "Otra app modificó esta cuenta. Volvé a iniciar sesión."
+                        if exc.status == 409
+                        else "La sesión del servidor expiró."
+                    )
+                    with self._sync_lock:
+                        self._sync_running = False
+                    return
+                continue  # error de red: se reintenta con el próximo cambio
+            except Exception:
+                continue
+            self._vault_version = version
+            self.data["vault_version"] = version
+            try:
+                self.vault.save()
+            except OSError:
+                pass
 
     # --- conversaciones -----------------------------------------------------
 
@@ -677,7 +734,61 @@ def register_account(
 
     path = vault_path or default_vault_path(user_id)
     vault = Vault.create(path, password, data)
-    return SessionManager(vault, api, response["token"])
+    manager = SessionManager(vault, api, response["token"])
+    try:
+        version = api.upload_vault(manager.token, 0, path.read_text("utf-8"))
+        manager._vault_version = version
+        manager.data["vault_version"] = version
+        vault.save()
+    except (ApiError, OSError):
+        pass  # se reintenta solo con el próximo cambio
+    return manager
+
+
+def _sync_vault_from_server(
+    api: ApiClient, token: str, path: Path, password: str
+) -> Vault:
+    """Baja la bóveda cifrada más nueva del servidor (o sube la local si es más nueva)."""
+    remote = api.fetch_vault(token)
+    if remote is None:
+        return Vault.load(path, password)
+
+    remote_version = int(remote["version"])
+    local: Vault | None = None
+    if path.exists():
+        try:
+            local = Vault.load(path, password)
+        except VaultError:
+            local = None
+    local_version = int(local.data.get("vault_version", 0)) if local else 0
+
+    if local is not None and local_version > remote_version:
+        # La copia local es más nueva: se publica sobre la remota.
+        new_version = api.upload_vault(
+            token, remote_version, path.read_text("utf-8")
+        )
+        local.data["vault_version"] = new_version
+        local.save()
+        return local
+
+    if local is None or remote_version > local_version:
+        tmp = path.with_name(path.name + ".remote")
+        tmp.parent.mkdir(parents=True, exist_ok=True)
+        tmp.write_text(remote["blob"], "utf-8")
+        try:
+            vault = Vault.load(tmp, password)
+        except VaultError as exc:
+            tmp.unlink(missing_ok=True)
+            raise ManagerError(
+                "la bóveda sincronizada no se pudo abrir con esa contraseña"
+            ) from exc
+        vault.data["vault_version"] = remote_version
+        vault.path = path
+        vault.save()
+        tmp.unlink(missing_ok=True)
+        return vault
+
+    return local
 
 
 def login_account(
@@ -687,7 +798,6 @@ def login_account(
     vault_path: Path | None = None,
 ) -> SessionManager:
     path = vault_path or default_vault_path(user_id)
-    vault = Vault.load(path, password)
     api = ApiClient(server_url)
     try:
         response = api.login(user_id, password)
@@ -696,7 +806,16 @@ def login_account(
             api.close()
             raise
         # Servidor inaccesible: se abre la bóveda local en modo solo lectura.
-        return SessionManager(vault, api, "", offline=True)
+        if path.exists():
+            vault = Vault.load(path, password)
+            return SessionManager(vault, api, "", offline=True)
+        api.close()
+        raise
+    except Exception:
+        api.close()
+        raise
+    try:
+        vault = _sync_vault_from_server(api, response["token"], path, password)
     except Exception:
         api.close()
         raise

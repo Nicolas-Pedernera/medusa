@@ -93,6 +93,19 @@ class ApiClient:
     def my_prekeys(self, token: str) -> int:
         return self._request("GET", "/api/my-prekeys", token)["otpk_count"]
 
+    def fetch_vault(self, token: str) -> dict[str, Any] | None:
+        try:
+            return self._request("GET", "/api/vault", token)
+        except ApiError as exc:
+            if exc.status == 404:
+                return None
+            raise
+
+    def upload_vault(self, token: str, version: int, blob: str) -> int:
+        return self._request(
+            "PUT", "/api/vault", token, {"version": int(version), "blob": blob}
+        )["version"]
+
     def send(self, token: str, to: str, envelope: dict[str, Any]) -> dict[str, Any]:
         return self._request(
             "POST", "/api/send", token, {"to": to, "envelope": envelope}
