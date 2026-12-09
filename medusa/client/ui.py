@@ -88,6 +88,7 @@ from .ids import InvalidUserID, format_user_id, normalize_user_id
 from .icons import icon as vector_icon
 from .icons import pixmap as vector_pixmap
 from .manager import SessionManager, login_account, register_account
+from .vault import Vault, VaultError, default_vault_path
 from .prefs import THEME_LABELS, THEMES, DevicePrefs
 from .screen_guard import capture_protection, capture_status_text
 
@@ -727,13 +728,15 @@ def _message(
 
 
 def _ask_text(
-    parent, title: str, label: str, text: str = ""
+    parent, title: str, label: str, text: str = "", password: bool = False
 ) -> tuple[str, bool]:
     """QInputDialog sin iconos en OK/Cancelar."""
     dialog = QInputDialog(parent)
     dialog.setWindowTitle(title)
     dialog.setLabelText(label)
     dialog.setTextValue(text)
+    if password:
+        dialog.setTextEchoMode(QLineEdit.EchoMode.Password)
     for button in dialog.findChildren(QPushButton):
         button.setIcon(QIcon())
     accepted = dialog.exec() == QDialog.DialogCode.Accepted
@@ -1317,6 +1320,26 @@ class SettingsDialog(QDialog):
                 "identidad en la plataforma y no cambia nunca."
             )
         )
+
+        layout.addSpacing(10)
+        layout.addWidget(self._section("Bóveda (mover la cuenta entre dispositivos)"))
+        vault_row = QHBoxLayout()
+        export_vault = QPushButton("Exportar copia…")
+        export_vault.setObjectName("secondary")
+        export_vault.clicked.connect(self._export_vault)
+        vault_row.addWidget(export_vault)
+        import_vault = QPushButton("Importar bóveda…")
+        import_vault.setObjectName("secondary")
+        import_vault.clicked.connect(self._import_vault)
+        vault_row.addWidget(import_vault)
+        vault_row.addStretch()
+        layout.addLayout(vault_row)
+        layout.addWidget(
+            self._hint(
+                "Sirve para abrir la misma cuenta en la web o en otro equipo. "
+                "Usá una sola app a la vez: las sesiones no se sincronizan solas."
+            )
+        )
         layout.addStretch()
 
         fingerprint = QLabel(f"Huella de este dispositivo:\n{self.manager.self_fingerprint()}")
@@ -1599,6 +1622,76 @@ class SettingsDialog(QDialog):
         self._refresh_wallpaper_label()
 
     # --- foto de perfil -----------------------------------------------------
+
+    def _export_vault(self) -> None:
+        path, _ = QFileDialog.getSaveFileName(
+            self,
+            "Exportar bóveda",
+            f"medusa-{self.manager.user_id}.vault.json",
+            "Bóveda de Medusa (*.json)",
+        )
+        if not path:
+            return
+        try:
+            shutil.copyfile(self.manager.vault.path, path)
+        except OSError as exc:
+            _message(self, "No se pudo exportar", str(exc))
+            return
+        _message(
+            self,
+            "Bóveda exportada",
+            "Guardá el archivo en un lugar seguro: tiene tus claves cifradas "
+            "con tu contraseña. Podés importarlo en la web o en otro equipo.",
+        )
+
+    def _import_vault(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Importar bóveda", "", "Bóveda de Medusa (*.json)"
+        )
+        if not path:
+            return
+        password, ok = _ask_text(
+            self,
+            "Contraseña de la bóveda",
+            "Contraseña de la cuenta importada:",
+            password=True,
+        )
+        if not ok or not password:
+            return
+        try:
+            imported = Vault.load(Path(path), password)
+        except VaultError as exc:
+            _message(self, "No se pudo importar", str(exc))
+            return
+        user_id = str(imported.data.get("user_id") or "")
+        if not user_id:
+            _message(self, "No se pudo importar", "La bóveda no tiene un ID de usuario.")
+            return
+        if user_id != self.manager.user_id:
+            answer = _message(
+                self,
+                "¿Reemplazar la bóveda?",
+                "La bóveda importada es de la cuenta "
+                f"{format_user_id(user_id)} y la actual es "
+                f"{format_user_id(self.manager.user_id)}.\n\n"
+                "Si continuás, la cuenta actual de este equipo se reemplaza.",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            )
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+        target = default_vault_path(user_id)
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, target)
+        except OSError as exc:
+            _message(self, "No se pudo importar", str(exc))
+            return
+        _message(
+            self,
+            "Bóveda importada",
+            "Cerrá y volvé a abrir Medusa, y entrá con el ID "
+            f"{format_user_id(user_id)} y la contraseña de esa bóveda.",
+        )
 
     def _choose_avatar(self) -> None:
         path, _ = QFileDialog.getOpenFileName(

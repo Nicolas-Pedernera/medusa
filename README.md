@@ -209,6 +209,8 @@ medusa-client
 
 > La cuenta queda atada a este dispositivo: el ID y la contraseña no alcanzan para
 > abrirla en otro equipo, porque las claves privadas viven en la bóveda local.
+> Para moverla, exportá la bóveda desde **Ajustes → Bóveda** (escritorio) e
+> importala en la web al iniciar sesión, o al revés. Usá una sola app a la vez.
 
 ---
 
